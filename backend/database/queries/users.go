@@ -1,15 +1,15 @@
 package queries
 
 import (
-	"real-time-forum/backend/database"
+	"database/sql"
 	"real-time-forum/backend/database/models"
 )
 
-func CreateUser(user models.User) error {
+func CreateUser(db *sql.DB, user models.User) error {
 	query := `INSERT INTO users (username, first_name, last_name, password_hash, birthdate, gender)
 				VALUES (?,?,?,?,?,?)`
 
-	stmt, err := database.DB.Prepare(query)
+	stmt, err := db.Prepare(query)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"real-time-forum/backend/database/models"
@@ -18,7 +19,7 @@ type RegisterRequest struct {
 	Password  string    `json:"password"`
 }
 
-func RegisterUser(w http.ResponseWriter, r *http.Request) {
+func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
@@ -45,7 +46,7 @@ func RegisterUser(w http.ResponseWriter, r *http.Request) {
 		PasswordHash: string(passwordHash),
 	}
 
-	err = queries.CreateUser(user)
+	err = queries.CreateUser(db, user)
 	if err != nil {
 		http.Error(w, "Failed to create user: "+err.Error(), http.StatusInternalServerError)
 	}
