@@ -9,36 +9,31 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-var DB *sql.DB
-
-func InitializeDB(dbfile, schemaFile string) error {
-	DB, err := sql.Open("sqlite3", dbfile)
+func Connect(dbfile string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite3", dbfile)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	err = DB.Ping()
+	err = db.Ping()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	log.Println("Connected to the database successfully")
+	return db, nil
+}
 
+func InitializeDB(db *sql.DB, schemaFile string) error {
 	schema, err := os.ReadFile(schemaFile)
 	if err != nil {
 		return fmt.Errorf("Failed to read schema file: %w", err)
 	}
-	_, err = DB.Exec(string(schema))
+	_, err = db.Exec(string(schema))
 	if err != nil {
 		return fmt.Errorf("Failed to initialize database schema: %w", err)
 	}
 
 	log.Println("Database schema initialized successfully")
 	return nil
-}
-
-func CloseDB() {
-	if DB != nil {
-		DB.Close()
-	}
 }
