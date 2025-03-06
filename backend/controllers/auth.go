@@ -1,0 +1,58 @@
+package controllers
+
+import (
+	"encoding/json"
+	"net/http"
+	"real-time-forum/backend/database/models"
+	"real-time-forum/backend/database/queries"
+	"real-time-forum/backend/utils"
+	"time"
+)
+
+type RegisterRequest struct {
+	Username  string    `json:"username"`
+	Birthdate time.Time `json:"birthdate"`
+	Gender    string    `json:"gender"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Password  string    `json:"password"`
+}
+
+func RegisterUser(w http.ResponseWriter, r *http.Request) {
+	var request RegisterRequest
+	err := json.NewDecoder(r.Body).Decode(&request)
+	if err != nil {
+		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		return
+	}
+
+	if utils.HasEmptyFields(request) {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	passwordHash, err := utils.HashPassword(request.Password)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	user := models.User{
+		Username:     request.Username,
+		FirstName:    request.FirstName,
+		LastName:     request.LastName,
+		Gender:       request.Gender,
+		Birthdate:    request.Birthdate,
+		PasswordHash: string(passwordHash),
+	}
+
+	err = queries.CreateUser(user)
+	if err != nil {
+		http.Error(w, "Failed to create user: "+err.Error(), http.StatusInternalServerError)
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "User registered successfully",
+	})
+
+}
