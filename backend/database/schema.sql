@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users(
     first_name TEXT,
     last_name TEXT,
     password_hash TEXT,
-    image_path TEXT,
+    image_path TEXT DEFAULT '../static/user.png',
     join_date DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
