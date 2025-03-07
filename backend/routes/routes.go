@@ -14,5 +14,9 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		controllers.RegisterUser(w, r, db)
 	})
 
+	mux.HandleFunc("/auth/login", func(w http.ResponseWriter, r *http.Request) {
+		controllers.LoginUser(w, r, db)
+	})
+
 	return mux
 }
