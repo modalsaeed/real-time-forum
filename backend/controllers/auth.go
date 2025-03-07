@@ -17,6 +17,7 @@ type RegisterRequest struct {
 	FirstName string    `json:"first_name"`
 	LastName  string    `json:"last_name"`
 	Password  string    `json:"password"`
+	Email     string    `json:"email"`
 }
 
 func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
@@ -48,6 +49,7 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		Gender:       request.Gender,
 		Birthdate:    request.Birthdate,
 		PasswordHash: string(passwordHash),
+		Email:        request.Email,
 	}
 
 	err = queries.CreateUser(db, user)

@@ -12,4 +12,5 @@ type User struct {
 	PasswordHash string    `json:"password_hash"`
 	JoinDate     time.Time `json:"join_date"`
 	ImagePath    string    `json:"image_path"`
+	Email        string    `json:"email"`
 }

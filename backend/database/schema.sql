@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE,
+    email TEXT UNIQUE,
     birthdate DATE,
     gender TEXT CHECK(gender in ('Male', 'Female')),
     first_name TEXT,
