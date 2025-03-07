@@ -20,6 +20,10 @@ type RegisterRequest struct {
 }
 
 func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		return
+	}
 	var request RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
