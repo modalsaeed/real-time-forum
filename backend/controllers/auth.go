@@ -20,6 +20,11 @@ type RegisterRequest struct {
 	Email     string    `json:"email"`
 }
 
+type LoginRequest struct {
+	Identifier string `json:"identifier"`
+	Password   string `json:"password"`
+}
+
 func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
@@ -55,6 +60,7 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	err = queries.CreateUser(db, user)
 	if err != nil {
 		http.Error(w, "Failed to create user: "+err.Error(), http.StatusInternalServerError)
+		return
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -62,4 +68,46 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		"message": "User registered successfully",
 	})
 
+}
+
+func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+
+	if r.Method != http.MethodPost {
+		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var request LoginRequest
+	err := json.NewDecoder(r.Body).Decode(&request)
+	if err != nil {
+		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		return
+	}
+
+	if utils.HasEmptyFields(request) {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	user, err := queries.GetUserByIdentifier(db, request.Identifier)
+
+	if err != nil {
+		http.Error(w, "Failed to find user: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if user == nil {
+		http.Error(w, "Invalid Username or Email", http.StatusUnauthorized)
+		return
+	}
+
+	if !utils.VerifyHash(user.PasswordHash, request.Password) {
+		http.Error(w, "Invalid Password", http.StatusUnauthorized)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Login Successfully",
+	})
 }
