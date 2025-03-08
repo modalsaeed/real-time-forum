@@ -12,7 +12,7 @@ func CreateSession(db *sql.DB, userID int, websocketID string) (*models.Session,
 	sessionID := uuid.New().String()
 	expiresAt := time.Now().Add(24 * time.Hour)
 
-	query := `INSET INTO sessions (id,user_id,websocket_id,expires_at) VALUES (?,?,?,?)`
+	query := `INSERT INTO sessions (id,user_id,websocket_id,expires_at) VALUES (?,?,?,?)`
 	_, err := db.Exec(query, sessionID, userID, websocketID, expiresAt)
 
 	if err != nil {
