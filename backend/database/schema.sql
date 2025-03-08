@@ -1,12 +1,13 @@
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE,
+    email TEXT UNIQUE,
     birthdate DATE,
     gender TEXT CHECK(gender in ('Male', 'Female')),
     first_name TEXT,
     last_name TEXT,
     password_hash TEXT,
-    image_path TEXT,
+    image_path TEXT DEFAULT '../static/user.png',
     join_date DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -76,7 +77,7 @@ CREATE TABLE IF NOT EXISTS private_messages(
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
-    session_id TEXT PRIMARY KEY,
+    id TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
     websocket_id TEXT,
     last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
