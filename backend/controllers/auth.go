@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
+	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
 	"time"
 )
@@ -106,8 +107,39 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
+	websocketID := ""
+	session, err := queries.CreateSession(db, user.ID, websocketID)
+	if err != nil {
+		http.Error(w, "Failed to create session: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	middleware.SetSessionCookie(w, session.ID)
+
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"message": "Login Successfully",
+		"message": "Logged in Successfully",
+	})
+}
+
+func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+
+	sessionID, err := middleware.GetSessionIDFromCookie(r)
+	if err != nil {
+		http.Error(w, "Invalid session", http.StatusUnauthorized)
+		return
+	}
+
+	err = queries.DeleteSession(db, sessionID)
+	if err != nil {
+		http.Error(w, "Failed to log out: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	middleware.ClearSessionCookie(w)
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Logged out Successfully",
 	})
 }
