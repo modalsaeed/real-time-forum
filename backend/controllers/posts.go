@@ -21,7 +21,10 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost:
-			createPost(w, r, db)
+			authHandler := middleware.AuthMiddleware(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				createPost(w, r, db)
+			}))
+			authHandler.ServeHTTP(w, r)
 		case http.MethodGet:
 			getPosts(w, r, db)
 		default:
