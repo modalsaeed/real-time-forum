@@ -135,6 +135,10 @@ func getPost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 }
 
 func updatePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+	if r.Method != http.MethodPut {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	var post models.Post
 	err := json.NewDecoder(r.Body).Decode(&post)
 	if err != nil {
@@ -155,7 +159,7 @@ func updatePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) 
 }
 
 func deletePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodDelete {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
