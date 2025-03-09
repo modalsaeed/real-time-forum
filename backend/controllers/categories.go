@@ -17,7 +17,47 @@ type CategoryRequest struct {
 	Description string `json:"description"`
 }
 
-func CreateCategory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+func CategoriesHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost:
+			createCategory(w, r, db)
+		case http.MethodGet:
+			getCategories(w, r, db)
+		default:
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	}
+}
+
+func CategoryHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/categories/"), "/")
+		if len(parts) > 1 || parts[0] == "" {
+			http.NotFound(w, r)
+			return
+		}
+
+		categoryID, err := strconv.Atoi(parts[0])
+		if err != nil {
+			http.Error(w, "Invalid category ID", http.StatusBadRequest)
+			return
+		}
+
+		switch r.Method {
+		case http.MethodGet:
+			getCategory(w, r, db, categoryID)
+		case http.MethodPut:
+			updateCategory(w, r, db, categoryID)
+		case http.MethodDelete:
+			deleteCategory(w, r, db, categoryID)
+		default:
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	}
+}
+
+func createCategory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -47,7 +87,7 @@ func CreateCategory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	})
 }
 
-func GetCategories(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+func getCategories(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -61,33 +101,6 @@ func GetCategories(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(categories)
-}
-
-func CategoryHandler(db *sql.DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/categories/"), "/")
-		if len(parts) > 1 || parts[0] == "" {
-			http.NotFound(w, r)
-			return
-		}
-
-		categoryID, err := strconv.Atoi(parts[0])
-		if err != nil {
-			http.Error(w, "Invalid category ID", http.StatusBadRequest)
-			return
-		}
-
-		switch r.Method {
-		case http.MethodGet:
-			getCategory(w, r, db, categoryID)
-		case http.MethodPut:
-			updateCategory(w, r, db, categoryID)
-		case http.MethodDelete:
-			deleteCategory(w, r, db, categoryID)
-		default:
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		}
-	}
 }
 
 func getCategory(w http.ResponseWriter, r *http.Request, db *sql.DB, categoryID int) {
