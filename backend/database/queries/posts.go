@@ -24,20 +24,20 @@ func UpdatePost(db *sql.DB, postID int, post models.Post) error {
 }
 
 func LikePost(db *sql.DB, postID, userID int) error {
-	query := ` INSERT INTO posts_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
+	query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
 	_, err := db.Exec(query, postID, userID, 1)
 	return err
 }
 
 func DislikesPost(db *sql.DB, postID, userID int) error {
-	query := ` INSERT INTO posts_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
+	query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
 	_, err := db.Exec(query, postID, userID, -1)
 	return err
 }
 
 func GetPostLikesCount(db *sql.DB, postID int) (int, error) {
 	var likesCount int
-	query := `SELECT COUNT(*) FROM posts_likes_dislikes WHERE id = ?, status = ?`
+	query := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = ?`
 
 	err := db.QueryRow(query, postID, 1).Scan(&likesCount)
 	if err != nil {
@@ -52,7 +52,7 @@ func GetPostLikesCount(db *sql.DB, postID int) (int, error) {
 
 func GetPostDislikesCount(db *sql.DB, postID int) (int, error) {
 	var dislikesCount int
-	query := `SELECT COUNT(*) FROM posts_likes_dislikes WHERE id = ?, status = ?`
+	query := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = ?`
 
 	err := db.QueryRow(query, postID, -1).Scan(&dislikesCount)
 	if err != nil {
