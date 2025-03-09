@@ -29,3 +29,45 @@ h2 {
 #post-list {
     margin-top: 20px;
 }
+
+#auth-section {
+    max-width: 400px;
+    margin: 50px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    text-align: center;
+}
+
+#auth-section input {
+    width: 90%;
+    padding: 10px;
+    margin: 10px 0;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+}
+
+#auth-section button {
+    width: 100%;
+    padding: 10px;
+    background: #333;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#auth-section button:hover {
+    background: #555;
+}
+
+#auth-section p {
+    font-size: 14px;
+}
+
+#auth-section a {
+    color: blue;
+    cursor: pointer;
+    text-decoration: underline;
+}
