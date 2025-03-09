@@ -64,3 +64,17 @@ func ClearSessionCookie(w http.ResponseWriter) {
 		MaxAge:   -1,
 	})
 }
+
+func GetUserIDFromCookie(db *sql.DB, r *http.Request) (int, error) {
+	sessionID, err := GetSessionIDFromCookie(r)
+	if err != nil {
+		return 0, err
+	}
+
+	sesssion, err := queries.ValidateSession(db, sessionID)
+	if err != nil {
+		return 0, err
+	}
+
+	return sesssion.UserID, nil
+}
