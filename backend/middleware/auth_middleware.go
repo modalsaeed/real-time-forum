@@ -13,13 +13,13 @@ func AuthMiddleware(db *sql.DB, next http.Handler) http.Handler {
 
 		sessionID, err := GetSessionIDFromCookie(r)
 		if err != nil {
-			http.Error(w, "Missing session ID", http.StatusUnauthorized)
+			http.Error(w, "Missing session ID: "+err.Error(), http.StatusUnauthorized)
 			return
 		}
 
 		session, err := queries.ValidateSession(db, sessionID)
 		if err != nil {
-			http.Error(w, "Invalid session", http.StatusUnauthorized)
+			http.Error(w, "Invalid session: "+err.Error(), http.StatusUnauthorized)
 			return
 		}
 
@@ -49,7 +49,7 @@ func SetSessionCookie(w http.ResponseWriter, sessionID string) {
 		Name:     "session_id",
 		Value:    sessionID,
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   false,
 		Path:     "/",
 	})
 }
@@ -59,7 +59,7 @@ func ClearSessionCookie(w http.ResponseWriter) {
 		Name:     "session_id",
 		Value:    "",
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   false,
 		Path:     "/",
 		MaxAge:   -1,
 	})

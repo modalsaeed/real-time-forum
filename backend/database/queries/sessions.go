@@ -32,16 +32,12 @@ func CreateSession(db *sql.DB, userID int, websocketID string) (*models.Session,
 func ValidateSession(db *sql.DB, sessionID string) (*models.Session, error) {
 	var session models.Session
 
-	query := `SELECT id, user_id, webspcket_id, last_activity, expires_at FROM sessions WHERE id = ?`
-	_, err := db.Exec(query, &session.ID, &session.UserID, &session.WebsocketID, &session.LastActivity, &session.ExpiresAt)
+	query := `SELECT id, user_id, websocket_id, last_activity, expires_at FROM sessions WHERE id = ?`
+	row := db.QueryRow(query, sessionID)
 
+	err := row.Scan(&session.ID, &session.UserID, &session.WebsocketID, &session.LastActivity, &session.ExpiresAt)
 	if err != nil {
 		return nil, err
-	}
-
-	if time.Now().After(session.ExpiresAt) {
-		DeleteSession(db, sessionID)
-		return nil, sql.ErrNoRows
 	}
 
 	_, err = db.Exec(`UPDATE sessions SET last_activity = CURRENT_TIMESTAMP WHERE id = ?`, sessionID)
