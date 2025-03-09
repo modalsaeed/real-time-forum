@@ -46,7 +46,7 @@ func GetCategoryByID(db *sql.DB, categoryID int) (*models.Category, error) {
 
 	query := `SELECT id, name, image_path, description FROM categories WHERE id = ?`
 
-	_, err := db.Exec(query, &category.ID, &category.Name, &category.ImagePath, &category.Description)
+	err := db.QueryRow(query, categoryID).Scan(&category.ID, &category.Name, &category.ImagePath, &category.Description)
 	if err != nil {
 		return nil, err
 	}
