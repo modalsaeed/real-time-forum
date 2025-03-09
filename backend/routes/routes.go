@@ -23,5 +23,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		controllers.LogoutUser(w, r, db)
 	})))
 
+	mux.Handle("/categories", controllers.CategoriesHandler(db))
+	mux.Handle("/categories/", controllers.CategoryHandler(db))
 	return mux
 }
