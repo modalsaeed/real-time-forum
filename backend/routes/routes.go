@@ -25,5 +25,10 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 
 	mux.Handle("/categories", controllers.CategoriesHandler(db))
 	mux.Handle("/categories/", controllers.CategoryHandler(db))
+
+	mux.Handle("/posts", controllers.PostsHandler(db))
+	mux.Handle("/posts/", middleware.AuthMiddleware(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		controllers.PostHandler(db)
+	})))
 	return mux
 }
