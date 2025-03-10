@@ -21,6 +21,7 @@ type PostRequest struct {
 type UrlParameters struct {
 	Page  int
 	Limit int
+	Sort  string
 }
 
 func PostsHandler(db *sql.DB) http.HandlerFunc {
@@ -43,9 +44,15 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 				limit = 10
 			}
 
+			sort := r.URL.Query().Get("sort")
+			if sort == "" {
+				sort = "latest"
+			}
+
 			parameters := UrlParameters{
 				Page:  page,
 				Limit: limit,
+				Sort:  sort,
 			}
 
 			getPosts(w, r, db, parameters)
@@ -156,7 +163,7 @@ func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters Url
 		return
 	}
 
-	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit)
+	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit, parameters.Sort)
 	if err != nil {
 		http.Error(w, "Failed to get posts: "+err.Error(), http.StatusInternalServerError)
 		return

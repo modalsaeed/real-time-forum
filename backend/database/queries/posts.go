@@ -2,6 +2,7 @@ package queries
 
 import (
 	"database/sql"
+	"fmt"
 	"real-time-forum/backend/database/models"
 )
 
@@ -102,51 +103,15 @@ func UpdatePostLikeStatus(db *sql.DB, postID, userID, status int) error {
 	return err
 }
 
-func GetPostLikesCount(db *sql.DB, postID int) (int, error) {
-	var likesCount int
-	query := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = ?`
-
-	err := db.QueryRow(query, postID, 1).Scan(&likesCount)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return 0, nil
-		}
-		return 0, err
-	}
-
-	return likesCount, nil
-}
-
-func GetPostDislikesCount(db *sql.DB, postID int) (int, error) {
-	var dislikesCount int
-	query := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = ?`
-
-	err := db.QueryRow(query, postID, -1).Scan(&dislikesCount)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return 0, nil
-		}
-		return 0, err
-	}
-
-	return dislikesCount, nil
-}
-
 func GetPost(db *sql.DB, postID int) (*models.Post, error) {
-	query := `SELECT id, title, content, user_id, created_at FROM posts WHERE id = ?`
+	query := `SELECT id, title, content, user_id, created_at,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes
+			 FROM posts p 
+			 WHERE id = ?`
 	var post models.Post
 
-	err := db.QueryRow(query, postID).Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt)
-	if err != nil {
-		return nil, err
-	}
-
-	post.Likes, err = GetPostLikesCount(db, postID)
-	if err != nil {
-		return nil, err
-	}
-
-	post.Dislikes, err = GetPostDislikesCount(db, postID)
+	err := db.QueryRow(query, postID).Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes)
 	if err != nil {
 		return nil, err
 	}
@@ -159,12 +124,28 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 	return &post, nil
 }
 
-func GetAllPosts(db *sql.DB, page, limit int) ([]*models.Post, error) {
+func GetAllPosts(db *sql.DB, page, limit int, sort string) ([]*models.Post, error) {
 	var posts []*models.Post
-
+	var sortQuery string
 	offset := (page - 1) * limit
 
-	query := `SELECT id, title, content, user_id, created_at FROM posts ORDER BY created_at DESC LIMIT ? OFFSET ?`
+	switch sort {
+	case "latest":
+		sortQuery = `created_at DESC`
+	case "top":
+		sortQuery = `((likes-dislikes) * 3 + comments * 2) / ((strftime('%s', 'now') - strftime('%s', p.created_at)) / 3600 + 1) DESC`
+	default:
+		sortQuery = `created_at DESC`
+	}
+	query := fmt.Sprintf(`
+		SELECT p.id, p.title, p.content, p.user_id, p.created_at,
+			(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
+			(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
+			(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
+		FROM posts p
+		ORDER BY %s
+		LIMIT ? OFFSET ?`, sortQuery)
+
 	rows, err := db.Query(query, limit, offset)
 	if err != nil {
 		return nil, err
@@ -173,16 +154,7 @@ func GetAllPosts(db *sql.DB, page, limit int) ([]*models.Post, error) {
 
 	for rows.Next() {
 		post := &models.Post{}
-		err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt)
-		if err != nil {
-			return nil, err
-		}
-		post.Likes, err = GetPostLikesCount(db, post.ID)
-		if err != nil {
-			return nil, err
-		}
-
-		post.Dislikes, err = GetPostDislikesCount(db, post.ID)
+		err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
 		if err != nil {
 			return nil, err
 		}

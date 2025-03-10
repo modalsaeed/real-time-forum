@@ -10,5 +10,6 @@ type Post struct {
 	CreatedAt  time.Time `json:"created_at"`
 	Likes      int
 	Dislikes   int
+	Comments   int
 	Categories []int
 }
