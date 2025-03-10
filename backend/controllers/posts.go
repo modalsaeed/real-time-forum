@@ -40,7 +40,7 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 		parts := strings.Split(path, "/")
 
 		if len(parts) == 0 || parts[0] == "" {
-			http.Error(w, "Invalid URL format", http.StatusBadRequest)
+			http.Error(w, "Invalid URL format: No ID in url", http.StatusBadRequest)
 			return
 		}
 
@@ -77,10 +77,10 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 			case "dislike":
 				dislikePost(w, r, db, postID)
 			default:
-				http.Error(w, "Invalid URL format", http.StatusBadRequest)
+				http.Error(w, "Invalid URL format: No valid action", http.StatusBadRequest)
 			}
 		} else {
-			http.Error(w, "Invalid URL format", http.StatusBadRequest)
+			http.Error(w, "Invalid URL format: invalid url route", http.StatusBadRequest)
 		}
 
 	}
@@ -230,20 +230,6 @@ func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 func dislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	path := strings.TrimPrefix(r.URL.Path, "/posts/")
-	parts := strings.Split(path, "/")
-
-	if len(parts) < 2 || parts[1] != "like" {
-		http.Error(w, "Invalid URL format", http.StatusBadRequest)
-		return
-	}
-
-	postID, err := strconv.Atoi(parts[0])
-	if err != nil {
-		http.Error(w, "Invalid post ID", http.StatusBadRequest)
 		return
 	}
 
