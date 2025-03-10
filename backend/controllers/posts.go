@@ -4,12 +4,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
+
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
-	"strconv"
-	"strings"
 )
 
 type PostRequest struct {
@@ -39,7 +40,7 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 			}
 
 			sort := r.URL.Query().Get("sort")
-			if sort == "" {
+			if sort != "top" {
 				sort = "latest"
 			}
 
@@ -123,7 +124,6 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 		} else {
 			http.Error(w, "Invalid URL format: invalid url route", http.StatusBadRequest)
 		}
-
 	}
 }
 
