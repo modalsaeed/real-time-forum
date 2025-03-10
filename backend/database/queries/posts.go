@@ -42,9 +42,15 @@ func LikePost(db *sql.DB, postID, userID int) error {
 	return err
 }
 
-func DislikesPost(db *sql.DB, postID, userID int) error {
+func DislikePost(db *sql.DB, postID, userID int) error {
 	query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
 	_, err := db.Exec(query, postID, userID, -1)
+	return err
+}
+
+func DeletePostLike(db *sql.DB, postID, userID int) error {
+	query := `DELETE FROM post_likes_dislikes WHERE post_id = ? AND user_id = ?`
+	_, err := db.Exec(query, postID, userID)
 	return err
 }
 
