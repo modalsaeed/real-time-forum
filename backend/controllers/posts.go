@@ -3,7 +3,6 @@ package controllers
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
@@ -85,7 +84,7 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		http.Error(w, "Failed to get user ID: "+err.Error(), http.StatusUnauthorized)
 		return
 	}
-	fmt.Println("Request categories: ", request.Categories)
+
 	post := models.Post{
 		Title:      request.Title,
 		Content:    request.Content,

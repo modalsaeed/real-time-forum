@@ -2,7 +2,6 @@ package queries
 
 import (
 	"database/sql"
-	"fmt"
 	"real-time-forum/backend/database/models"
 )
 
@@ -148,7 +147,6 @@ func GetAllPosts(db *sql.DB) ([]*models.Post, error) {
 }
 
 func AssignCategoriesToPost(db *sql.DB, postID int, categoryIDs []int) error {
-	fmt.Println("Assignment: ", categoryIDs)
 	query := `INSERT INTO post_categories (post_id, category_id) VALUES (?,?)`
 	for _, categoryID := range categoryIDs {
 		_, err := db.Exec(query, postID, categoryID)
