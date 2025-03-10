@@ -30,5 +30,8 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 	mux.Handle("/posts/", middleware.AuthMiddleware(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		controllers.PostHandler(db)(w, r)
 	})))
+
+	fs := http.FileServer(http.Dir("./frontend"))
+	mux.Handle("/", fs)
 	return mux
 }

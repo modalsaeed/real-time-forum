@@ -22,7 +22,7 @@ func main() {
 	}
 
 	mux := routes.SetupRoutes(db)
-	http.Handle("/", http.FileServer(http.Dir("./frontend")))
+
 	log.Println("Starting Server...")
 	log.Println("Listening on port 8080...")
 	err = http.ListenAndServe(":8080", mux)
