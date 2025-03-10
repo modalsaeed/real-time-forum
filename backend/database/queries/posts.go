@@ -159,11 +159,13 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 	return &post, nil
 }
 
-func GetAllPosts(db *sql.DB) ([]*models.Post, error) {
+func GetAllPosts(db *sql.DB, page, limit int) ([]*models.Post, error) {
 	var posts []*models.Post
 
-	query := `SELECT id, title, content, user_id, created_at FROM posts`
-	rows, err := db.Query(query)
+	offset := (page - 1) * limit
+
+	query := `SELECT id, title, content, user_id, created_at FROM posts ORDER BY created_at DESC LIMIT ? OFFSET ?`
+	rows, err := db.Query(query, limit, offset)
 	if err != nil {
 		return nil, err
 	}

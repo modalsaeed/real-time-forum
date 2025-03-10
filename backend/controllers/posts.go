@@ -18,6 +18,11 @@ type PostRequest struct {
 	Categories []int  `json:"categories"`
 }
 
+type UrlParameters struct {
+	Page  int
+	Limit int
+}
+
 func PostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -27,7 +32,23 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 			}))
 			authHandler.ServeHTTP(w, r)
 		case http.MethodGet:
-			getPosts(w, r, db)
+
+			page, err := strconv.Atoi(r.URL.Query().Get("page"))
+			if err != nil || page < 1 {
+				page = 1
+			}
+
+			limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+			if err != nil || limit < 1 {
+				limit = 10
+			}
+
+			parameters := UrlParameters{
+				Page:  page,
+				Limit: limit,
+			}
+
+			getPosts(w, r, db, parameters)
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
@@ -129,13 +150,13 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	})
 }
 
-func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters UrlParameters) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	posts, err := queries.GetAllPosts(db)
+	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit)
 	if err != nil {
 		http.Error(w, "Failed to get posts: "+err.Error(), http.StatusInternalServerError)
 		return
