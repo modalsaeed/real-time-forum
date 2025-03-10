@@ -36,37 +36,10 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 
 func PostHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/posts/"), "/")
-		if len(parts) > 1 || parts[0] == "" {
-			http.NotFound(w, r)
-			return
-		}
-
-		postID, err := strconv.Atoi(parts[0])
-		if err != nil {
-			http.Error(w, "Invalid post ID", http.StatusBadRequest)
-			return
-		}
-
-		switch r.Method {
-		case http.MethodGet:
-			getPost(w, r, db, postID)
-		case http.MethodPut:
-			updatePost(w, r, db, postID)
-		case http.MethodDelete:
-			deletePost(w, r, db, postID)
-		default:
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		}
-	}
-}
-
-func LikePostHandler(db *sql.DB) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/posts/")
 		parts := strings.Split(path, "/")
 
-		if len(parts) < 2 || parts[1] != "like" {
+		if len(parts) == 0 || parts[0] == "" {
 			http.Error(w, "Invalid URL format", http.StatusBadRequest)
 			return
 		}
@@ -77,14 +50,39 @@ func LikePostHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		switch r.Method {
-		case http.MethodPost:
-			likePost(w, r, db, postID)
-		case http.MethodDelete:
-			deleteLike(w, r, db, postID)
-		default:
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		if len(parts) == 1 {
+			switch r.Method {
+			case http.MethodGet:
+				getPost(w, r, db, postID)
+			case http.MethodPut:
+				updatePost(w, r, db, postID)
+			case http.MethodDelete:
+				deletePost(w, r, db, postID)
+			default:
+				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			}
+		} else if len(parts) == 2 {
+			action := parts[1]
+
+			switch action {
+			case "like":
+				switch r.Method {
+				case http.MethodPost:
+					likePost(w, r, db, postID)
+				case http.MethodDelete:
+					deleteLike(w, r, db, postID)
+				default:
+					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+				}
+			case "dislike":
+				dislikePost(w, r, db, postID)
+			default:
+				http.Error(w, "Invalid URL format", http.StatusBadRequest)
+			}
+		} else {
+			http.Error(w, "Invalid URL format", http.StatusBadRequest)
 		}
+
 	}
 }
 
@@ -229,7 +227,7 @@ func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 	})
 }
 
-func DislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+func dislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
