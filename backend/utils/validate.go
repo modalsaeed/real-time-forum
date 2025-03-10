@@ -20,6 +20,10 @@ func HasEmptyFields(s interface{}) bool {
 			if field.Type() == reflect.TypeOf(time.Time{}) && field.Interface().(time.Time).IsZero() {
 				return true
 			}
+		case reflect.Array, reflect.Slice:
+			if field.Len() == 0 {
+				return true
+			}
 		}
 
 	}

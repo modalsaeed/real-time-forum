@@ -123,6 +123,10 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 }
 
 func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		return
+	}
 
 	sessionID, err := middleware.GetSessionIDFromCookie(r)
 	if err != nil {
