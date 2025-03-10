@@ -2,13 +2,27 @@ package queries
 
 import (
 	"database/sql"
+	"fmt"
 	"real-time-forum/backend/database/models"
 )
 
 func CreatePost(db *sql.DB, post models.Post) error {
 	query := "INSERT INTO posts (title, content, user_id) VALUES (?,?,?)"
-	_, err := db.Exec(query, post.Title, post.Content, post.UserID)
-	return err
+	result, err := db.Exec(query, post.Title, post.Content, post.UserID)
+	if err != nil {
+		return err
+	}
+
+	postID, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	err = AssignCategoriesToPost(db, int(postID), post.Categories)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func DeletePost(db *sql.DB, postID int) error {
@@ -84,6 +98,11 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 		return nil, err
 	}
 
+	post.Categories, err = GetPostCategories(db, post.ID)
+	if err != nil {
+		return nil, err
+	}
+
 	return &post, nil
 }
 
@@ -113,6 +132,11 @@ func GetAllPosts(db *sql.DB) ([]*models.Post, error) {
 			return nil, err
 		}
 
+		post.Categories, err = GetPostCategories(db, post.ID)
+		if err != nil {
+			return nil, err
+		}
+
 		posts = append(posts, post)
 	}
 
@@ -121,4 +145,41 @@ func GetAllPosts(db *sql.DB) ([]*models.Post, error) {
 	}
 
 	return posts, nil
+}
+
+func AssignCategoriesToPost(db *sql.DB, postID int, categoryIDs []int) error {
+	fmt.Println("Assignment: ", categoryIDs)
+	query := `INSERT INTO post_categories (post_id, category_id) VALUES (?,?)`
+	for _, categoryID := range categoryIDs {
+		_, err := db.Exec(query, postID, categoryID)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func GetPostCategories(db *sql.DB, postID int) ([]int, error) {
+	var categoryIDs []int
+
+	query := `SELECT category_id FROM post_categories WHERE post_id = ?`
+	rows, err := db.Query(query, postID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var categoryID int
+		if err := rows.Scan(&categoryID); err != nil {
+			return nil, err
+		}
+		categoryIDs = append(categoryIDs, categoryID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return categoryIDs, nil
 }
