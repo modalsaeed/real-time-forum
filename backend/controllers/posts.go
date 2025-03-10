@@ -18,13 +18,6 @@ type PostRequest struct {
 	Categories []int  `json:"categories"`
 }
 
-type UrlParameters struct {
-	Page   int
-	Limit  int
-	Sort   string
-	Filter []int
-}
-
 func PostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -49,6 +42,7 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 			if sort == "" {
 				sort = "latest"
 			}
+
 			var categoryIDs []int
 			filter := r.URL.Query().Get("filter")
 			if filter != "" {
@@ -64,11 +58,14 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 				}
 			}
 
-			parameters := UrlParameters{
+			search := r.URL.Query().Get("search")
+
+			parameters := models.UrlParameters{
 				Page:   page,
 				Limit:  limit,
 				Sort:   sort,
 				Filter: categoryIDs,
+				Search: search,
 			}
 
 			getPosts(w, r, db, parameters)
@@ -173,13 +170,13 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	})
 }
 
-func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters UrlParameters) {
+func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters models.UrlParameters) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit, parameters.Sort, parameters.Filter)
+	posts, err := queries.GetAllPosts(db, parameters)
 	if err != nil {
 		http.Error(w, "Failed to get posts: "+err.Error(), http.StatusInternalServerError)
 		return

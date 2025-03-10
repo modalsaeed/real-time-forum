@@ -125,15 +125,15 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 	return &post, nil
 }
 
-func GetAllPosts(db *sql.DB, page, limit int, sort string, categoryIDs []int) ([]*models.Post, error) {
+func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Post, error) {
 	var posts []*models.Post
 	var query string
 	var sortQuery string
-	var params []interface {
-	}
-	offset := (page - 1) * limit
+	var searchQuery string
+	var params []interface{}
+	offset := (queryParameters.Page - 1) * queryParameters.Limit
 
-	switch sort {
+	switch queryParameters.Sort {
 	case "latest":
 		sortQuery = `created_at DESC`
 	case "top":
@@ -141,9 +141,14 @@ func GetAllPosts(db *sql.DB, page, limit int, sort string, categoryIDs []int) ([
 	default:
 		sortQuery = `created_at DESC`
 	}
+	if queryParameters.Search != "" {
+		searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
+	} else {
+		searchQuery = ""
+	}
 
-	if len(categoryIDs) > 0 {
-		categoryPlaceholders := strings.Repeat("?,", len(categoryIDs)-1) + "?"
+	if len(queryParameters.Filter) > 0 {
+		categoryPlaceholders := strings.Repeat("?,", len(queryParameters.Filter)-1) + "?"
 
 		query = fmt.Sprintf(`
 			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
@@ -155,14 +160,15 @@ func GetAllPosts(db *sql.DB, page, limit int, sort string, categoryIDs []int) ([
 			WHERE pc.category_id IN (%s)
 			GROUP BY p.id
 			HAVING COUNT(DISTINCT pc.category_id) = ?
+			%s
 			ORDER BY %s
-			LIMIT ? OFFSET ?`, categoryPlaceholders, sortQuery)
+			LIMIT ? OFFSET ?`, categoryPlaceholders, searchQuery, sortQuery)
 
-		for _, categoryID := range categoryIDs {
+		for _, categoryID := range queryParameters.Filter {
 			params = append(params, categoryID)
 		}
 
-		params = append(params, len(categoryIDs), limit, offset)
+		params = append(params, len(queryParameters.Filter), queryParameters.Limit, offset)
 	} else {
 		query = fmt.Sprintf(`
 			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
@@ -170,10 +176,11 @@ func GetAllPosts(db *sql.DB, page, limit int, sort string, categoryIDs []int) ([
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
 				(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
 			FROM posts p
+			%s
 			ORDER BY %s
-			LIMIT ? OFFSET ?`, sortQuery)
+			LIMIT ? OFFSET ?`, searchQuery, sortQuery)
 
-		params = append(params, limit, offset)
+		params = append(params, queryParameters.Limit, offset)
 	}
 
 	rows, err := db.Query(query, params...)
