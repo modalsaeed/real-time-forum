@@ -37,20 +37,68 @@ func UpdatePost(db *sql.DB, postID int, post models.Post) error {
 }
 
 func LikePost(db *sql.DB, postID, userID int) error {
-	query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
-	_, err := db.Exec(query, postID, userID, 1)
-	return err
+	status, err := GetPostLikeStatus(db, postID, userID)
+	if err != nil {
+		return err
+	}
+
+	switch status {
+	case 0:
+		query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
+		_, err := db.Exec(query, postID, userID, 1)
+		return err
+	case -1:
+		err := UpdatePostLikeStatus(db, postID, userID, 1)
+		return err
+	default:
+		return nil
+	}
+
 }
 
 func DislikePost(db *sql.DB, postID, userID int) error {
-	query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
-	_, err := db.Exec(query, postID, userID, -1)
-	return err
+	status, err := GetPostLikeStatus(db, postID, userID)
+	if err != nil {
+		return err
+	}
+
+	switch status {
+	case 0:
+		query := ` INSERT INTO post_likes_dislikes (post_id, user_id,status) VALUES (?,?,?)`
+		_, err := db.Exec(query, postID, userID, -1)
+		return err
+	case 1:
+		err := UpdatePostLikeStatus(db, postID, userID, -1)
+		return err
+	default:
+		return nil
+	}
 }
 
 func DeletePostLike(db *sql.DB, postID, userID int) error {
 	query := `DELETE FROM post_likes_dislikes WHERE post_id = ? AND user_id = ?`
 	_, err := db.Exec(query, postID, userID)
+	return err
+}
+
+func GetPostLikeStatus(db *sql.DB, postID, userID int) (int, error) {
+	var status int
+	query := `SELECT status FROM post_likes_dislikes WHERE post_id = ? AND user_id = ?`
+
+	err := db.QueryRow(query, postID, userID).Scan(&status)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
+		return 0, err
+	}
+
+	return status, nil
+}
+
+func UpdatePostLikeStatus(db *sql.DB, postID, userID, status int) error {
+	query := `UPDATE post_likes_dislikes SET status = ? WHERE post_id = ? AND user_id = ?`
+	_, err := db.Exec(query, status, postID, userID)
 	return err
 }
 
