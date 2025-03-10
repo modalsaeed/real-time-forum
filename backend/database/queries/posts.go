@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"real-time-forum/backend/database/models"
+	"strings"
 )
 
 func CreatePost(db *sql.DB, post models.Post) error {
@@ -124,9 +125,12 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 	return &post, nil
 }
 
-func GetAllPosts(db *sql.DB, page, limit int, sort string) ([]*models.Post, error) {
+func GetAllPosts(db *sql.DB, page, limit int, sort string, categoryIDs []int) ([]*models.Post, error) {
 	var posts []*models.Post
+	var query string
 	var sortQuery string
+	var params []interface {
+	}
 	offset := (page - 1) * limit
 
 	switch sort {
@@ -137,16 +141,42 @@ func GetAllPosts(db *sql.DB, page, limit int, sort string) ([]*models.Post, erro
 	default:
 		sortQuery = `created_at DESC`
 	}
-	query := fmt.Sprintf(`
-		SELECT p.id, p.title, p.content, p.user_id, p.created_at,
-			(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
-			(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
-			(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
-		FROM posts p
-		ORDER BY %s
-		LIMIT ? OFFSET ?`, sortQuery)
 
-	rows, err := db.Query(query, limit, offset)
+	if len(categoryIDs) > 0 {
+		categoryPlaceholders := strings.Repeat("?,", len(categoryIDs)-1) + "?"
+
+		query = fmt.Sprintf(`
+			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
+				(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
+			FROM posts p
+			JOIN post_categories pc ON p.id = pc.post_id
+			WHERE pc.category_id IN (%s)
+			GROUP BY p.id
+			HAVING COUNT(DISTINCT pc.category_id) = ?
+			ORDER BY %s
+			LIMIT ? OFFSET ?`, categoryPlaceholders, sortQuery)
+
+		for _, categoryID := range categoryIDs {
+			params = append(params, categoryID)
+		}
+
+		params = append(params, len(categoryIDs), limit, offset)
+	} else {
+		query = fmt.Sprintf(`
+			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
+				(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
+			FROM posts p
+			ORDER BY %s
+			LIMIT ? OFFSET ?`, sortQuery)
+
+		params = append(params, limit, offset)
+	}
+
+	rows, err := db.Query(query, params...)
 	if err != nil {
 		return nil, err
 	}

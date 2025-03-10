@@ -19,9 +19,10 @@ type PostRequest struct {
 }
 
 type UrlParameters struct {
-	Page  int
-	Limit int
-	Sort  string
+	Page   int
+	Limit  int
+	Sort   string
+	Filter []int
 }
 
 func PostsHandler(db *sql.DB) http.HandlerFunc {
@@ -48,11 +49,26 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 			if sort == "" {
 				sort = "latest"
 			}
+			var categoryIDs []int
+			filter := r.URL.Query().Get("filter")
+			if filter != "" {
+				filterValues := strings.Split(filter, ",")
+				for _, value := range filterValues {
+					value = strings.TrimSpace(value)
+					id, err := strconv.Atoi(value)
+					if err != nil {
+						http.Error(w, "Invalid filter value: "+err.Error(), http.StatusBadRequest)
+						return
+					}
+					categoryIDs = append(categoryIDs, id)
+				}
+			}
 
 			parameters := UrlParameters{
-				Page:  page,
-				Limit: limit,
-				Sort:  sort,
+				Page:   page,
+				Limit:  limit,
+				Sort:   sort,
+				Filter: categoryIDs,
 			}
 
 			getPosts(w, r, db, parameters)
@@ -163,7 +179,7 @@ func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters Url
 		return
 	}
 
-	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit, parameters.Sort)
+	posts, err := queries.GetAllPosts(db, parameters.Page, parameters.Limit, parameters.Sort, parameters.Filter)
 	if err != nil {
 		http.Error(w, "Failed to get posts: "+err.Error(), http.StatusInternalServerError)
 		return
