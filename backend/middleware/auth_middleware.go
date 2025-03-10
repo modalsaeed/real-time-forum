@@ -49,7 +49,7 @@ func SetSessionCookie(w http.ResponseWriter, sessionID string) {
 		Name:     "session_id",
 		Value:    sessionID,
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   false,
 		Path:     "/",
 	})
 }
@@ -59,7 +59,7 @@ func ClearSessionCookie(w http.ResponseWriter) {
 		Name:     "session_id",
 		Value:    "",
 		HttpOnly: true,
-		Secure:   true,
+		Secure:   false,
 		Path:     "/",
 		MaxAge:   -1,
 	})

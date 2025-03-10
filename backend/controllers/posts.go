@@ -27,7 +27,48 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 			}))
 			authHandler.ServeHTTP(w, r)
 		case http.MethodGet:
-			getPosts(w, r, db)
+
+			page, err := strconv.Atoi(r.URL.Query().Get("page"))
+			if err != nil || page < 1 {
+				page = 1
+			}
+
+			limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+			if err != nil || limit < 1 {
+				limit = 10
+			}
+
+			sort := r.URL.Query().Get("sort")
+			if sort == "" {
+				sort = "latest"
+			}
+
+			var categoryIDs []int
+			filter := r.URL.Query().Get("filter")
+			if filter != "" {
+				filterValues := strings.Split(filter, ",")
+				for _, value := range filterValues {
+					value = strings.TrimSpace(value)
+					id, err := strconv.Atoi(value)
+					if err != nil {
+						http.Error(w, "Invalid filter value: "+err.Error(), http.StatusBadRequest)
+						return
+					}
+					categoryIDs = append(categoryIDs, id)
+				}
+			}
+
+			search := r.URL.Query().Get("search")
+
+			parameters := models.UrlParameters{
+				Page:   page,
+				Limit:  limit,
+				Sort:   sort,
+				Filter: categoryIDs,
+				Search: search,
+			}
+
+			getPosts(w, r, db, parameters)
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
@@ -36,9 +77,11 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 
 func PostHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/posts/"), "/")
-		if len(parts) > 1 || parts[0] == "" {
-			http.NotFound(w, r)
+		path := strings.TrimPrefix(r.URL.Path, "/posts/")
+		parts := strings.Split(path, "/")
+
+		if len(parts) == 0 || parts[0] == "" {
+			http.Error(w, "Invalid URL format: No ID in url", http.StatusBadRequest)
 			return
 		}
 
@@ -48,16 +91,39 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		switch r.Method {
-		case http.MethodGet:
-			getPost(w, r, db, postID)
-		case http.MethodPut:
-			updatePost(w, r, db, postID)
-		case http.MethodDelete:
-			deletePost(w, r, db, postID)
-		default:
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		if len(parts) == 1 {
+			switch r.Method {
+			case http.MethodGet:
+				getPost(w, r, db, postID)
+			case http.MethodPut:
+				updatePost(w, r, db, postID)
+			case http.MethodDelete:
+				deletePost(w, r, db, postID)
+			default:
+				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			}
+		} else if len(parts) == 2 {
+			action := parts[1]
+
+			switch action {
+			case "like":
+				switch r.Method {
+				case http.MethodPost:
+					likePost(w, r, db, postID)
+				case http.MethodDelete:
+					deleteLike(w, r, db, postID)
+				default:
+					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+				}
+			case "dislike":
+				dislikePost(w, r, db, postID)
+			default:
+				http.Error(w, "Invalid URL format: No valid action", http.StatusBadRequest)
+			}
+		} else {
+			http.Error(w, "Invalid URL format: invalid url route", http.StatusBadRequest)
 		}
+
 	}
 }
 
@@ -104,13 +170,13 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	})
 }
 
-func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters models.UrlParameters) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	posts, err := queries.GetAllPosts(db)
+	posts, err := queries.GetAllPosts(db, parameters)
 	if err != nil {
 		http.Error(w, "Failed to get posts: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -175,5 +241,77 @@ func deletePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Post deleted successfully",
+	})
+}
+
+func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID: "+err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	err = queries.LikePost(db, postID, userID)
+	if err != nil {
+		http.Error(w, "Failed to like post: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Liked post",
+	})
+}
+
+func dislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID: "+err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	err = queries.DislikePost(db, postID, userID)
+	if err != nil {
+		http.Error(w, "Failed to dislike post: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Disliked post",
+	})
+}
+
+func deleteLike(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID: "+err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	err = queries.DeletePostLike(db, postID, userID)
+	if err != nil {
+		http.Error(w, "Failed to delete like/dislike: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Like/Dislike deleted",
 	})
 }
