@@ -206,7 +206,7 @@ func deletePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) 
 }
 
 func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -230,7 +230,7 @@ func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 }
 
 func DislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
