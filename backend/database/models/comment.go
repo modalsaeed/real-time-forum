@@ -9,4 +9,6 @@ type Comment struct {
 	Content         string    `json:"content"`
 	CreatedAt       time.Time `json:"created_at"`
 	ParentCommentID int       `json:"parent_comment_id"`
+	Likes           int
+	Dislikes        int
 }
