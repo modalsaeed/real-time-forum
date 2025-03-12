@@ -3,6 +3,7 @@ package controllers
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
@@ -12,7 +13,7 @@ import (
 
 type CommentRequest struct {
 	Content         string `json:"content"`
-	ParentCommentID *int
+	ParentCommentID *int   `json:"parent_comment_id"`
 }
 
 func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
@@ -28,6 +29,8 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 		return
 	}
 
+	fmt.Println("Comment Request: ", request)
+
 	if utils.HasEmptyFields(request) {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
 		return
@@ -40,9 +43,9 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 	}
 
 	comment := models.Comment{
-		Content:         request.Content,
-		PostID:          postID,
-		UserID:          UserID,
+		Content:         &request.Content,
+		PostID:          &postID,
+		UserID:          &UserID,
 		ParentCommentID: request.ParentCommentID,
 	}
 
