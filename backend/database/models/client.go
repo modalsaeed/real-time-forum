@@ -2,8 +2,8 @@ package models
 
 import "github.com/gorilla/websocket"
 
-type client struct {
+type Client struct {
 	UserID   int
 	Conn     *websocket.Conn
-	SendChan chan message
+	SendChan chan Message
 }
