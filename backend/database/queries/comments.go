@@ -99,7 +99,7 @@ func GetCommentReplies(db *sql.DB, parentCommentID int, queryParameters models.U
 	offset := (queryParameters.Page - 1) * queryParameters.Limit
 
 	query := `
-		SELECT c.*
+		SELECT c.*,
 			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = 1) AS likes,
 			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = -1) AS dislikes,
 			(SELECT COUNT(*) FROM comments c2 WHERE c2.parent_comment_id = c.id) AS reply_count
@@ -157,7 +157,7 @@ func GetCommentLikeStatus(db *sql.DB, commentID, userID int) (int, error) {
 }
 
 func UpdateCommentLikeStatus(db *sql.DB, commentID, userID, status int) error {
-	query := `UPDATE post_likes_dislikes SET status = ? WHERE comment_id = ? AND user_id = ?`
+	query := `UPDATE comment_likes_dislikes SET status = ? WHERE comment_id = ? AND user_id = ?`
 	_, err := db.Exec(query, status, commentID, userID)
 	return err
 }
