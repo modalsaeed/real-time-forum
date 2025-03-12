@@ -94,30 +94,74 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 
 		if len(parts) == 1 {
 			switch r.Method {
+
 			case http.MethodGet:
 				getPost(w, r, db, postID)
+
 			case http.MethodPut:
 				updatePost(w, r, db, postID)
+
 			case http.MethodDelete:
 				deletePost(w, r, db, postID)
+
 			default:
 				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+
 			}
+
 		} else if len(parts) == 2 {
 			action := parts[1]
 
 			switch action {
 			case "like":
 				switch r.Method {
+
 				case http.MethodPost:
 					likePost(w, r, db, postID)
+
 				case http.MethodDelete:
 					deleteLike(w, r, db, postID)
+
 				default:
 					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+
 				}
 			case "dislike":
 				dislikePost(w, r, db, postID)
+
+			case "comments":
+				switch r.Method {
+
+				case http.MethodPost:
+					createComment(w, r, db, postID)
+
+				case http.MethodGet:
+
+					page, err := strconv.Atoi(r.URL.Query().Get("page"))
+					if err != nil || page < 1 {
+						page = 1
+					}
+
+					limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+					if err != nil || limit < 1 {
+						limit = 10
+					}
+
+					replyLimit, err := strconv.Atoi(r.URL.Query().Get("replyLimit"))
+					if err != nil || replyLimit < 1 {
+						replyLimit = 2
+					}
+
+					parameters := models.UrlParameters{
+						Page:       page,
+						Limit:      limit,
+						ReplyLimit: replyLimit,
+					}
+
+					getPostComments(w, r, db, postID, parameters)
+
+				}
+
 			default:
 				http.Error(w, "Invalid URL format: No valid action", http.StatusBadRequest)
 			}
