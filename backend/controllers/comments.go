@@ -8,6 +8,8 @@ import (
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
+	"strconv"
+	"strings"
 )
 
 type CommentRequest struct {
@@ -72,4 +74,213 @@ func getPostComments(w http.ResponseWriter, r *http.Request, db *sql.DB, postID 
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(comments)
+}
+
+func CommentsHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/comments/")
+		parts := strings.Split(path, "/")
+
+		if len(parts) == 0 || parts[0] == "" {
+			http.Error(w, "Invalid URL format: No ID in url", http.StatusBadRequest)
+			return
+		}
+
+		commentID, err := strconv.Atoi(parts[0])
+		if err != nil {
+			http.Error(w, "Invalid comment ID", http.StatusBadRequest)
+			return
+		}
+
+		if len(parts) == 1 {
+			switch r.Method {
+
+			case http.MethodPut:
+				updateComment(w, r, db, commentID)
+
+			case http.MethodDelete:
+				deleteComment(w, r, db, commentID)
+
+			default:
+				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			}
+		} else if len(parts) == 2 {
+			action := parts[1]
+
+			switch action {
+			case "replies":
+
+				page, err := strconv.Atoi(r.URL.Query().Get("page"))
+				if err != nil || page < 1 {
+					page = 1
+				}
+
+				limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+				if err != nil || limit < 1 {
+					limit = 10
+				}
+
+				parameters := models.UrlParameters{
+					Page:  page,
+					Limit: limit,
+				}
+
+				getCommentReplies(w, r, db, commentID, parameters)
+			case "like":
+				switch r.Method {
+				case http.MethodPost:
+					likeComment(w, r, db, commentID)
+				case http.MethodDelete:
+					deleteComment(w, r, db, commentID)
+				default:
+					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+				}
+
+			case "dislike":
+				dislikeComment(w, r, db, commentID)
+
+			default:
+				http.Error(w, "Invalid URL format: No valid action", http.StatusBadRequest)
+			}
+		} else {
+			http.Error(w, "Invalid URL format: invalid url route", http.StatusBadRequest)
+		}
+
+	}
+}
+
+func updateComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
+	if r.Method != http.MethodPut {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var request CommentRequest
+	err := json.NewDecoder(r.Body).Decode(&request)
+	if err != nil {
+		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		return
+	}
+
+	if utils.HasEmptyFields(request) {
+		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		return
+	}
+
+	err = queries.UpdateComment(db, commentID, request.Content)
+	if err != nil {
+		http.Error(w, "Failed to update comment: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Comment updated successfully",
+	})
+}
+
+func deleteComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	err := queries.DeleteComment(db, commentID)
+	if err != nil {
+		http.Error(w, "Failed to delete comment: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Comment deleted successfully",
+	})
+}
+
+func getCommentReplies(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int, queryParameters models.UrlParameters) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	replies, err := queries.GetCommentReplies(db, commentID, queryParameters)
+	if err != nil {
+		http.Error(w, "Failed to get comment replies: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(replies)
+}
+
+func likeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	UserID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = queries.LikeComment(db, commentID, UserID)
+	if err != nil {
+		http.Error(w, "Failed to like comment: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Liked Comment",
+	})
+}
+
+func dislikeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	UserID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = queries.DislikeComment(db, commentID, UserID)
+	if err != nil {
+		http.Error(w, "Failed to dislike comment: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Disliked Comment",
+	})
+}
+
+func deleteCommentLike(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
+	if r.Method != http.MethodDelete {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	UserID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = queries.DeleteCommentLike(db, commentID, UserID)
+	if err != nil {
+		http.Error(w, "Failed to delete comment like/dislike: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"message": "Comment Like/Dislike deleted",
+	})
 }

@@ -120,7 +120,7 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 					likePost(w, r, db, postID)
 
 				case http.MethodDelete:
-					deleteLike(w, r, db, postID)
+					deletePostLike(w, r, db, postID)
 
 				default:
 					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -336,7 +336,7 @@ func dislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int)
 	})
 }
 
-func deleteLike(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
+func deletePostLike(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
