@@ -3,7 +3,6 @@ package controllers
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
@@ -28,8 +27,6 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 		http.Error(w, "Invalid request format", http.StatusBadRequest)
 		return
 	}
-
-	fmt.Println("Comment Request: ", request)
 
 	if utils.HasEmptyFields(request) {
 		http.Error(w, "Missing required fields", http.StatusBadRequest)
