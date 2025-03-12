@@ -6,7 +6,7 @@ import (
 )
 
 func CreateComment(db *sql.DB, comment models.Comment) error {
-	if comment.ParentCommentID != 0 {
+	if comment.ParentCommentID != nil {
 		query := `INSERT INTO comments (post_id, user_id, content, parent_comment_id) VALUES (?,?,?,?)`
 		_, err := db.Exec(query, comment.PostID, comment.UserID, comment.Content, comment.ParentCommentID)
 		return err
@@ -66,7 +66,7 @@ func GetFirstLevelComments(db *sql.DB, postID int, queryParameters models.UrlPar
 		}
 
 		if reply.ID != 0 {
-			commentsMap[comment.ID].Replies = append(commentsMap[comment.ID].Replies, *reply)
+			commentsMap[comment.ID].Replies = append(commentsMap[comment.ID].Replies, reply)
 		}
 
 	}
