@@ -2,8 +2,6 @@ package queries
 
 import (
 	"database/sql"
-	"fmt"
-
 	"real-time-forum/backend/database/models"
 )
 
@@ -21,44 +19,60 @@ func CreateComment(db *sql.DB, comment models.Comment) error {
 
 func GetFirstLevelComments(db *sql.DB, postID int, queryParameters models.UrlParameters) ([]*models.Comment, error) {
 	var comments []*models.Comment
-	var sortQuery string
 	offset := (queryParameters.Page - 1) * queryParameters.Limit
 
-	switch queryParameters.Sort {
-	case "latest":
-		sortQuery = `created_at DESC`
-	case "top":
-		sortQuery = `((likes-dislikes) * 3 + comments * 2) / ((strftime('%s', 'now') - strftime('%s', p.created_at)) / 3600 + 1) DESC`
-	}
+	query := `
+	WITH FirstLevel AS (
+		SELECT c.*,
+			(SELECT COUNT(*) FROM comments_likes_dislikes WHERE comment_id = c.id AND status = 1) AS likes,
+			(SELECT COUNT(*) FROM comments_likes_dislikes WHERE comment_id = c.id AND status = -1) AS dislikes,
+			(SELECT COUNT(*) FROM comments c2 WHERE c2.parent_comment_id = c.id) AS reply_count
+		FROM comments c
+		WHERE c.post_id = ? AND c.parent_comment_id IS NULL
+		ORDER BY c.created_at ASC
+		LIMIT ? OFFSET ?
+	)
+	
+	SELECT f.*,
+		r.id AS reply_id, r.content AS reply_content, r.user_id AS reply_user_id, r.created_at AS reply_created_at,
+		(SELECT COUNT(*) FROM comments_likes_dislikes WHERE comment_id = r.id AND status = 1) AS reply_likes,
+		(SELECT COUNT(*) FROM comments_likes_dislikes WHERE comment_id = r.id AND status = -1) AS reply_dislikes
+		(SELECT COUNT(*) FROM comments c3 WHERE c3.parent_comment_id = r.id) AS next_reply_count
+	FROM FirstLevel f
+	LEFT JOIN comments r ON r.parent_comment_id = f.id
+	ORDER BY f.created_at ASC, r.created_at ASC
+	LIMIT ?;`
 
-	query := fmt.Sprintf(`
-		SELECT c.id, c.post_id, c.user_id, c.content, c.created_at, c.parent_comment_id,
-			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = 1) AS likes,
-			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = -1) AS dislikes,
-			(SELECT COUNT(*) FROM comments WHERE parent_comment_id = c.id) AS comments
-			FROM comments c
-			WHERE c.post_id = ? AND c.parent_comment_id IS NULL
-			ORDER BY %s
-			LIMIT ? OFFSET ?`, sortQuery)
-
-	rows, err := db.Query(query, queryParameters.Limit, offset)
+	rows, err := db.Query(query, postID, queryParameters.Limit, offset, queryParameters.ReplyLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	commentsMap := make(map[int]*models.Comment)
+
 	for rows.Next() {
 		comment := &models.Comment{}
-		err := rows.Scan(&comment.ID, &comment.PostID, &comment.UserID, &comment.Content, &comment.ParentCommentID, &comment.Likes, &comment.Dislikes)
+		reply := &models.Comment{}
+		err := rows.Scan(&comment.ID, &comment.PostID, &comment.UserID,
+			&comment.Content, &comment.ParentCommentID, &comment.Likes, &comment.Dislikes, &comment.ReplyCount,
+			&reply.ID, &reply.Content, &reply.UserID, &reply.CreatedAt, &reply.Likes, &reply.Dislikes, &reply.ReplyCount)
 		if err != nil {
 			return nil, err
 		}
 
-		comments = append(comments, comment)
+		if _, exists := commentsMap[comment.ID]; !exists {
+			commentsMap[comment.ID] = comment
+		}
+
+		if reply.ID != 0 {
+			commentsMap[comment.ID].Replies = append(commentsMap[comment.ID].Replies, *reply)
+		}
+
 	}
 
-	if err := rows.Err(); err != nil {
-		return nil, err
+	for _, comment := range commentsMap {
+		comments = append(comments, comment)
 	}
 
 	return comments, nil

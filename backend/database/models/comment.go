@@ -11,4 +11,6 @@ type Comment struct {
 	ParentCommentID int       `json:"parent_comment_id"`
 	Likes           int
 	Dislikes        int
+	ReplyCount      int
+	Replies         []Comment
 }
