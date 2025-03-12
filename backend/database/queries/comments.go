@@ -49,7 +49,7 @@ func GetFirstLevelComments(db *sql.DB, postID int, queryParameters models.UrlPar
 		LIMIT ?  
 	) r ON r.parent_comment_id = f.id
 	ORDER BY f.created_at ASC, r.created_at ASC
-	LIMIT ?;`
+	LIMIT ?`
 
 	rows, err := db.Query(query, postID, queryParameters.Limit, offset, queryParameters.ReplyLimit, queryParameters.Limit)
 	if err != nil {
@@ -92,4 +92,117 @@ func GetFirstLevelComments(db *sql.DB, postID int, queryParameters models.UrlPar
 	})
 
 	return comments, nil
+}
+
+func GetCommentReplies(db *sql.DB, parentCommentID int, queryParameters models.UrlParameters) ([]*models.Comment, error) {
+	var replies []*models.Comment
+	offset := (queryParameters.Page - 1) * queryParameters.Limit
+
+	query := `
+		SELECT c.*
+			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = 1) AS likes,
+			(SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = c.id AND status = -1) AS dislikes,
+			(SELECT COUNT(*) FROM comments c2 WHERE c2.parent_comment_id = c.id) AS reply_count
+		FROM comments c
+		WHERE c.parent_comment_id = ?
+		ORDER BY c.created_at ASC
+		LIMIT ? OFFSET ?`
+
+	rows, err := db.Query(query, parentCommentID, queryParameters.Limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		reply := &models.Comment{}
+		err = rows.Scan(&reply.ID, &reply.PostID,
+			&reply.UserID, &reply.Content,
+			&reply.CreatedAt, &reply.ParentCommentID,
+			&reply.Likes, &reply.Dislikes, &reply.ReplyCount)
+		if err != nil {
+			return nil, err
+		}
+		replies = append(replies, reply)
+	}
+
+	return replies, nil
+}
+
+func UpdateComment(db *sql.DB, commentID int, content string) error {
+	query := `UPDATE comments SET content = ? WHERE id = ?`
+	_, err := db.Exec(query, content, commentID)
+	return err
+}
+
+func DeleteComment(db *sql.DB, commentID int) error {
+	query := `DELETE FROM comments WHERE id = ?`
+	_, err := db.Exec(query, commentID)
+	return err
+}
+
+func GetCommentLikeStatus(db *sql.DB, commentID, userID int) (int, error) {
+	var status int
+	query := `SELECT status FROM comment_likes_dislikes WHERE comment_id = ? AND user_id = ?`
+
+	err := db.QueryRow(query, commentID, userID).Scan(&status)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
+		return 0, err
+	}
+
+	return status, nil
+}
+
+func UpdateCommentLikeStatus(db *sql.DB, commentID, userID, status int) error {
+	query := `UPDATE post_likes_dislikes SET status = ? WHERE comment_id = ? AND user_id = ?`
+	_, err := db.Exec(query, status, commentID, userID)
+	return err
+}
+
+func LikeComment(db *sql.DB, commentID, userID int) error {
+	status, err := GetCommentLikeStatus(db, commentID, userID)
+	if err != nil {
+		return err
+	}
+
+	switch status {
+	case 0:
+		query := ` INSERT INTO comment_likes_dislikes (comment_id, user_id,status) VALUES (?,?,?)`
+		_, err := db.Exec(query, commentID, userID, 1)
+		return err
+	case -1:
+		err := UpdateCommentLikeStatus(db, commentID, userID, 1)
+		return err
+	default:
+		return nil
+	}
+
+}
+
+func DislikeComment(db *sql.DB, commentID, userID int) error {
+	status, err := GetCommentLikeStatus(db, commentID, userID)
+	if err != nil {
+		return err
+	}
+
+	switch status {
+	case 0:
+		query := ` INSERT INTO comment_likes_dislikes (comment_id, user_id,status) VALUES (?,?,?)`
+		_, err := db.Exec(query, commentID, userID, -1)
+		return err
+	case 1:
+		err := UpdateCommentLikeStatus(db, commentID, userID, -1)
+		return err
+	default:
+		return nil
+	}
+}
+
+func DeleteCommentLike(db *sql.DB, commentID, userID int) error {
+	query := `DELETE FROM comment_likes_dislikes WHERE comment_id = ? AND user_id = ?`
+	_, err := db.Exec(query, commentID, userID)
+	return err
 }
