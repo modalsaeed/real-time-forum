@@ -53,3 +53,53 @@ func GetMessages(db *sql.DB, UserID1, UserID2, limit, offset int) ([]*models.Mes
 
 	return messages, nil
 }
+
+func MarkMessageAsRead(db *sql.DB, messageID int) error {
+	query := `UPDATE messages SET is_read = TRUE WHERE id = ?`
+	_, err := db.Exec(query, messageID)
+	return err
+}
+
+func GetUnreadMessages(db *sql.DB, userID int) ([]*models.Message, error) {
+	var messages []*models.Message
+	query := `SELECT id, sender_id, receiver_id, content, created_at, is_read, type FROM messages WHERE receiver_id = ? AND is_read = FALSE`
+	rows, err := db.Query(query, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	for rows.Next() {
+		message := &models.Message{}
+		err := rows.Scan(&message.ID, &message.SenderID,
+			&message.ReceiverID, &message.Content,
+			&message.CreatedAt, &message.IsRead, &message.Type)
+		if err != nil {
+			return nil, err
+		}
+
+		messages = append(messages, message)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return messages, nil
+}
+
+func DeleteMessage(db *sql.DB, messageID int) error {
+	query := `DELETE FROM messages WHERE id = ?`
+	_, err := db.Exec(query, messageID)
+	return err
+}
+
+func GetUnreadMessagesCount(db *sql.DB, userID int) (int, error) {
+	var count int
+	query := `SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = FALSE`
+	err := db.QueryRow(query, userID).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
