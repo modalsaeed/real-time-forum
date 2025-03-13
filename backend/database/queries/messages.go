@@ -2,27 +2,37 @@ package queries
 
 import (
 	"database/sql"
+	"time"
 
 	"real-time-forum/backend/database/models"
 )
 
-func CreateMessage(db *sql.DB, senderID, receiverID int, content, messageType string) (int, error) {
+func CreateMessage(db *sql.DB, senderID, receiverID int, content, messageType string) (*models.Message, error) {
 	query := `INSERT INTO private_messages (sender_id, receiver_id, content, type) VALUES (?,?,?,?)`
 	result, err := db.Exec(query, senderID, receiverID, content, messageType)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	id, err := result.LastInsertId()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
-	return int(id), nil
+	return &models.Message{
+		ID:         int(id),
+		SenderID:   senderID,
+		ReceiverID: receiverID,
+		Content:    content,
+		CreatedAt:  time.Now(),
+		IsRead:     false,
+		Type:       messageType,
+	}, nil
 }
 
-func GetMessages(db *sql.DB, UserID1, UserID2, limit, offset int) ([]*models.Message, error) {
+func GetMessages(db *sql.DB, UserID1, UserID2, limit, page int) ([]*models.Message, error) {
 	var messages []*models.Message
+	offset := (page - 1) * limit
 	query := `
 		SELECT id, sender_id, receiver_id, content, created_at, is_read, type
 		FROM private_messages

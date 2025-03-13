@@ -53,6 +53,8 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.WebSocketHub.Register <- client
 
+	log.Printf("User %d New WebSocket connection established: %s \n", userID, websocketID)
+
 	go handleMessages(client, db)
 	go writeMessages(client, db)
 
@@ -71,13 +73,15 @@ func handleMessages(client *models.Client, db *sql.DB) {
 			break
 		}
 
-		_, err = queries.CreateMessage(db, msg.SenderID, msg.ReceiverID, msg.Content, msg.Type)
+		log.Println(msg)
+
+		dbMessage, err := queries.CreateMessage(db, msg.SenderID, msg.ReceiverID, msg.Content, msg.Type)
 		if err != nil {
 			log.Println("Failed to create message: ", err)
 			continue
 		}
 
-		utils.WebSocketHub.Broadcast <- msg
+		utils.WebSocketHub.Broadcast <- *dbMessage
 	}
 }
 
@@ -85,6 +89,7 @@ func writeMessages(client *models.Client, db *sql.DB) {
 	for msg := range client.SendChan {
 		err := client.Conn.WriteJSON(msg)
 		if err != nil {
+			log.Println("Error writing JSON message:", err)
 			break
 		}
 
