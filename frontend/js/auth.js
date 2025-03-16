@@ -1,100 +1,82 @@
 document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById("login-form");
     const registerForm = document.getElementById("register-form");
-    const showRegister = document.getElementById("show-register");
-    const showLogin = document.getElementById("show-login");
-    const logoutButton = document.getElementById("logout-btn");
 
-    if (showRegister && showLogin) {
-        showRegister.addEventListener("click", () => {
-            loginForm.style.display = "none";
-            registerForm.style.display = "block";
-        });
-
-        showLogin.addEventListener("click", () => {
-            registerForm.style.display = "none";
-            loginForm.style.display = "block";
-        });
+    function checkAuth() {
+        const token = localStorage.getItem("token");
+        if (!token && location.hash !== "#login" && location.hash !== "#register") {
+            navigateTo("login");
+        }
     }
 
-    // Check if login form exists before adding event listener
-    const loginFormElement = document.getElementById("login");
-    if (loginFormElement) {
-        loginFormElement.addEventListener("submit", (e) => {
-            e.preventDefault();
+    function logout() {
+        localStorage.removeItem("token");
+        alert("Logged out successfully");
+        navigateTo("login");
+    }
 
-            const email = document.getElementById("login-email")?.value.trim();
-            const password = document.getElementById("login-password")?.value.trim();
-
-            if (!email || !password) {
-                alert("All fields are required!");
-                return;
-            }
-
-            fetch("http://localhost:8080/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.token) {
-                    localStorage.setItem("authToken", data.token);
+    if (loginForm) {
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+            
+            try {
+                const response = await fetch("/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                if (response.ok) {
+                    localStorage.setItem("token", data.token);
                     alert("Login successful!");
-                    window.location.href = "index.html"; // Redirect to homepage
+                    navigateTo("feed");
                 } else {
-                    alert("Login failed: " + data.message);
+                    alert(data.message || "Login failed");
                 }
-            })
-            .catch(error => console.error("Error:", error));
+            } catch (error) {
+                console.error("Login error:", error);
+            }
         });
     }
-
-    // Check if register form exists before adding event listener
-    const registerFormElement = document.getElementById("register");
-    if (registerFormElement) {
-        registerFormElement.addEventListener("submit", (e) => {
-            e.preventDefault();
-
-            const nickname = document.getElementById("register-nickname")?.value.trim();
-            const age = document.getElementById("register-age")?.value.trim();
-            const email = document.getElementById("register-email")?.value.trim();
-            const password = document.getElementById("register-password")?.value.trim();
-
-            if (!nickname || !age || !email || !password) {
-                alert("All fields are required!");
-                return;
-            }
-
-            if (password.length < 6) {
-                alert("Password must be at least 6 characters long!");
-                return;
-            }
-
-            fetch("http://localhost:8080/auth/register", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ nickname, age, email, password })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert("Registration successful! You can now log in.");
-                    window.location.href = "index.html"; // Redirect to login page
+    
+    if (registerForm) {
+        registerForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const userData = {
+                nickname: document.getElementById("nickname").value,
+                age: document.getElementById("age").value,
+                gender: document.getElementById("gender").value,
+                first_name: document.getElementById("first-name").value,
+                last_name: document.getElementById("last-name").value,
+                email: document.getElementById("email").value,
+                password: document.getElementById("password").value
+            };
+            
+            try {
+                const response = await fetch("/auth/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(userData)
+                });
+                
+                const data = await response.json();
+                if (response.ok) {
+                    alert("Registration successful! Please log in.");
+                    navigateTo("login");
                 } else {
-                    alert("Registration failed: " + data.message);
+                    alert(data.message || "Registration failed");
                 }
-            })
-            .catch(error => console.error("Error:", error));
+            } catch (error) {
+                console.error("Registration error:", error);
+            }
         });
     }
+    
+    document.addEventListener("navigate", checkAuth);
+    checkAuth();
 
-    // Check if logout button exists before adding event listener
-    if (logoutButton) {
-        logoutButton.addEventListener("click", () => {
-            localStorage.removeItem("authToken"); // Remove session token
-            alert("You have been logged out.");
-            window.location.href = "index.html"; // Redirect to homepage
-        });
-    }
+    window.logout = logout;
 });
