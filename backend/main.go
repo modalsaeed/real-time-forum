@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"real-time-forum/backend/database"
 	"real-time-forum/backend/routes"
+	"real-time-forum/backend/utils"
 )
 
 func main() {
@@ -22,6 +23,8 @@ func main() {
 	}
 
 	mux := routes.SetupRoutes(db)
+
+	go utils.RunHub()
 
 	log.Println("Starting Server...")
 	log.Println("Listening on port 8080...")

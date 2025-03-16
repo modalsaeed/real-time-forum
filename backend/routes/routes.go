@@ -35,6 +35,10 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		controllers.CommentsHandler(db)(w, r)
 	})))
 
+	mux.Handle("/chat", middleware.AuthMiddleware(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		controllers.WebSocketHandler(w, r, db)
+	})))
+
 	fs := http.FileServer(http.Dir("./frontend"))
 	mux.Handle("/", fs)
 	return mux

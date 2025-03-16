@@ -56,6 +56,19 @@ func UpdateSessionWebSocket(db *sql.DB, sessionID string, websocketID string) er
 
 }
 
+func GetWebSocketsByUserID(db *sql.DB, userID int) (string, error) {
+	var websocket string
+	query := `SELECT websocket_id FROM sessions WHERE user_id = ?`
+
+	row := db.QueryRow(query, userID)
+	err := row.Scan(&websocket)
+	if err != nil {
+		return "", err
+	}
+
+	return websocket, nil
+}
+
 func DeleteSession(db *sql.DB, sessionID string) error {
 	_, err := db.Exec(`DELETE FROM sessions WHERE id = ?`, sessionID)
 	return err
