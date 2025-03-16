@@ -2,6 +2,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const loginForm = document.getElementById("login-form");
     const registerForm = document.getElementById("register-form");
 
+    function checkAuth() {
+        const token = localStorage.getItem("token");
+        if (!token && location.hash !== "#login" && location.hash !== "#register") {
+            navigateTo("login");
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem("token");
+        alert("Logged out successfully");
+        navigateTo("login");
+    }
+
     if (loginForm) {
         loginForm.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -61,4 +74,9 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+    
+    document.addEventListener("navigate", checkAuth);
+    checkAuth();
+
+    window.logout = logout;
 });
