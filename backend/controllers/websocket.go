@@ -20,18 +20,21 @@ var upgrader = websocket.Upgrader{
 func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
+		log.Printf("WebSocketHandler: Failed to upgrade connection: %v", err)
 		http.Error(w, "Failed to upgrade connection: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	userID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
+		log.Printf("WebSocketHandler: Failed to get user id: %v", err)
 		http.Error(w, "Failed to get user id: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	sessionID, err := middleware.GetSessionIDFromCookie(r)
 	if err != nil {
+		log.Printf("WebSocketHandler: Failed to get session id: %v", err)
 		http.Error(w, "Failed to get session id: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -47,6 +50,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	err = queries.UpdateSessionWebSocket(db, sessionID, websocketID)
 	if err != nil {
+		log.Printf("WebSocketHandler: Failed to update session websocket: %v", err)
 		http.Error(w, "Failed to update session websocket: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -77,7 +81,7 @@ func handleMessages(client *models.Client, db *sql.DB) {
 
 		dbMessage, err := queries.CreateMessage(db, msg.SenderID, msg.ReceiverID, msg.Content, msg.Type)
 		if err != nil {
-			log.Println("Failed to create message: ", err)
+			log.Printf("handleMessages: Failed to create message: %v", err)
 			continue
 		}
 
@@ -89,7 +93,7 @@ func writeMessages(client *models.Client, db *sql.DB) {
 	for msg := range client.SendChan {
 		err := client.Conn.WriteJSON(msg)
 		if err != nil {
-			log.Println("Error writing JSON message:", err)
+			log.Printf("writeMessages: Error writing JSON message: %v", err)
 			break
 		}
 
