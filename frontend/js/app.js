@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
 
     // API Base URL (Update this with your actual backend URL)
-    const API_BASE_URL = "http://localhost:8080/api";
+    const API_BASE_URL = "http://localhost:8080/";
 
     function loadPage(page) {
         let content = "";
@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <section class="login-page">
                             <h2>Login</h2>
                             <form id="login-form">
-                                <label for="email">Email or Nickname:</label>
+                                <label for="email">Email or Username:</label>
                                 <input type="text" id="email" name="email" required>
                                 <label for="password">Password:</label>
                                 <input type="password" id="password" name="password" required>
@@ -33,21 +33,20 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div id="register-page">
                         <section class="register-page">
                             <h2>Register</h2>
-                            <form id="register-form">
-                                <label for="nickname">Nickname:</label>
-                                <input type="text" id="nickname" name="nickname" required>
-                                <label for="age">Age:</label>
-                                <input type="number" id="age" name="age" required>
+                            <form id="register-form" method="post">
+                                <label for="username">Username:</label>
+                                <input type="text" id="username" name="username" required>
+                                <label for="first-name">First Name:</label>
+                                <input type="text" id="first-name" name="first_name" required>
+                                <label for="last-name">Last Name:</label>
+                                <input type="text" id="last-name" name="last_name" required>
                                 <label for="gender">Gender:</label>
                                 <select id="gender" name="gender" required>
-                                    <option value="male">Male</option>
-                                    <option value="female">Female</option>
-                                    <option value="other">Other</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
                                 </select>
-                                <label for="first-name">First Name:</label>
-                                <input type="text" id="first-name" name="first-name" required>
-                                <label for="last-name">Last Name:</label>
-                                <input type="text" id="last-name" name="last-name" required>
+                                <label for="birthdate">Birthdate:</label>
+                                <input type="date" id="birthdate" name="birthdate" required>
                                 <label for="email">E-mail:</label>
                                 <input type="email" id="email" name="email" required>
                                 <label for="password">Password:</label>
@@ -155,36 +154,47 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, password })
             });
-
-            if (!response.ok) throw new Error("Invalid credentials");
+            
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.log("Error details:", errorData);
+                throw new Error("Registration failed");
+            }
 
             const data = await response.json();
             localStorage.setItem("token", data.token);
             navigateTo("feed");
         } catch (error) {
             errorMsg.textContent = error.message;
+            console.log(error.message);
         }
     }
 
     async function registerUser(event) {
         event.preventDefault();
-        const nickname = document.getElementById("nickname").value;
-        const age = document.getElementById("age").value;
-        const gender = document.getElementById("gender").value;
+        const username = document.getElementById("username").value;
         const firstName = document.getElementById("first-name").value;
         const lastName = document.getElementById("last-name").value;
+        const gender = document.getElementById("gender").value;
+        const birthdate = document.getElementById("birthdate").value;
         const email = document.getElementById("email").value;
         const password = document.getElementById("password").value;
         const errorMsg = document.getElementById("register-error");
 
         try {
-            const response = await fetch(`${API_BASE_URL}/register`, {
+            const response = await fetch(`${API_BASE_URL}auth/register`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ nickname, age, gender, firstName, lastName, email, password })
+                body: JSON.stringify({ username, password, first_name: firstName, last_name: lastName, gender, birthdate, email })
             });
 
-            if (!response.ok) throw new Error("Registration failed");
+            console.log(JSON.stringify({ username, password, first_name: firstName, last_name: lastName, gender, birthdate, email }))
+
+            if (!response.ok) {
+                console.log("response status: ", response.ok)
+                console.log("Error details:", response);
+                throw new Error("Registration failed");
+            }
 
             navigateTo("login");
         } catch (error) {
