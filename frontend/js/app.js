@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
-    
+
+    // API Base URL (Update this with your actual backend URL)
+    const API_BASE_URL = "http://localhost:8080/api";
+
     function loadPage(page) {
         let content = "";
 
@@ -10,99 +13,101 @@ document.addEventListener("DOMContentLoaded", () => {
                 content = `
                     <div id="login-page">
                         <section class="login-page">
-                        <h2>Login</h2>
-                        <form id="login-form">
-                        <label for="email">Email or Nickname:</label>
-                        <input type="text" id="email" name="email" required>
-                        <label for="password">Password:</label>
-                        <input type="password" id="password" name="password" required>
-                        <button type="submit">Login</button>
-                        </form>
-                        <p>Don't have an account? <a href="#register" onclick="navigateTo('register')">Register here</a></p>
+                            <h2>Login</h2>
+                            <form id="login-form">
+                                <label for="email">Email or Nickname:</label>
+                                <input type="text" id="email" name="email" required>
+                                <label for="password">Password:</label>
+                                <input type="password" id="password" name="password" required>
+                                <button type="submit">Login</button>
+                            </form>
+                            <p>Don't have an account? <a href="#register" onclick="navigateTo('register')">Register here</a></p>
+                            <p id="login-error" class="error"></p>
                         </section>
-                        </div>
-                        `;
+                    </div>
+                `;
                 break;
 
             case "register":
                 content = `
                     <div id="register-page">
-                       <section class="register-page">
-                       <h2>Register</h2>
-                       <form id="register-form">
-                       <label for="nickname">Nickname:</label>
-                       <input type="text" id="nickname" name="nickname" required>
-                       <label for="age">Age:</label>
-                       <input type="number" id="age" name="age" required>
-                       <label for="gender">Gender:</label>
-                       <select id="gender" name="gender" required>
-                       <option value="male">Male</option>
-                       <option value="female">Female</option>
-                       <option value="other">Other</option>
-                       </select>
-                       <label for="first-name">First Name:</label>
-                       <input type="text" id="first-name" name="first-name" required>
-                       <label for="last-name">Last Name:</label>
-                       <input type="text" id="last-name" name="last-name" required>
-                       <label for="email">E-mail:</label>
-                       <input type="email" id="email" name="email" required>
-                       <label for="password">Password:</label>
-                       <input type="password" id="password" name="password" required>
-                       <button type="submit">Register</button>
-                       </form>
-                       <p>Already have an account? <a href="#login" onclick="navigateTo('login')">Login here</a></p>
-                       </section>
-                       </div>
+                        <section class="register-page">
+                            <h2>Register</h2>
+                            <form id="register-form">
+                                <label for="nickname">Nickname:</label>
+                                <input type="text" id="nickname" name="nickname" required>
+                                <label for="age">Age:</label>
+                                <input type="number" id="age" name="age" required>
+                                <label for="gender">Gender:</label>
+                                <select id="gender" name="gender" required>
+                                    <option value="male">Male</option>
+                                    <option value="female">Female</option>
+                                    <option value="other">Other</option>
+                                </select>
+                                <label for="first-name">First Name:</label>
+                                <input type="text" id="first-name" name="first-name" required>
+                                <label for="last-name">Last Name:</label>
+                                <input type="text" id="last-name" name="last-name" required>
+                                <label for="email">E-mail:</label>
+                                <input type="email" id="email" name="email" required>
+                                <label for="password">Password:</label>
+                                <input type="password" id="password" name="password" required>
+                                <button type="submit">Register</button>
+                            </form>
+                            <p>Already have an account? <a href="#login" onclick="navigateTo('login')">Login here</a></p>
+                            <p id="register-error" class="error"></p>
+                        </section>
+                    </div>
                 `;
                 break;
 
             case "feed":
                 content = `
                     <div id="feed-page">
-                    <section class="feed-page">
-                    <h2>Post Feed</h2>
-                    <button onclick="navigateTo('create-post')">Create New Post</button>
-                    <div id="posts-container">
-                    <!-- Posts will be dynamically inserted here -->
-                    </div>
-                    </section>
+                        <section class="feed-page">
+                            <h2>Post Feed</h2>
+                            <button onclick="navigateTo('create-post')">Create New Post</button>
+                            <div id="posts-container">
+                                <!-- Posts will be dynamically inserted here -->
+                            </div>
+                        </section>
                     </div>
                 `;
                 break;
 
             case "chat":
                 content = `
-                <div id="chat-page">
-                <section class="chat-page">
-                <h2>Private Messages</h2>
-                <div id="chat-container">
-                <div id="user-list">
-                <h3>Online Users</h3>
-                <ul id="online-users">
-                <!-- Users will be dynamically inserted here -->
-                </ul>
-                </div>
-                <div id="chat-window">
-                <div id="messages-container">
-                <!-- Messages will be dynamically inserted here -->
-                </div>
-                <input type="text" id="message-input" placeholder="Type a message...">
-                <button onclick="sendMessage()">Send</button>
-                </div>
-                </div>
-                </section>
-                </div>
+                    <div id="chat-page">
+                        <section class="chat-page">
+                            <h2>Private Messages</h2>
+                            <div id="chat-container">
+                                <div id="user-list">
+                                    <h3>Online Users</h3>
+                                    <ul id="online-users">
+                                        <!-- Users will be dynamically inserted here -->
+                                    </ul>
+                                </div>
+                                <div id="chat-window">
+                                    <div id="messages-container">
+                                        <!-- Messages will be dynamically inserted here -->
+                                    </div>
+                                    <input type="text" id="message-input" placeholder="Type a message...">
+                                    <button onclick="sendMessage()">Send</button>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
                 `;
                 break;
 
             case "profile":
                 content = `
                     <div id="profile-page">
-                        <!-- Place profile page content here -->
                         <h1>Profile</h1>
                         <div id="user-profile">
                             <!-- User profile info goes here -->
                         </div>
+                        <button onclick="logout()">Logout</button>
                     </div>
                 `;
                 break;
@@ -110,11 +115,10 @@ document.addEventListener("DOMContentLoaded", () => {
             case "logout":
                 content = `
                     <div id="logout-page">
-                        <!-- Place logout page content here -->
-                        <h1>Logout</h1>
-                        <button>Logout</button>
+                        <h1>Logging out...</h1>
                     </div>
                 `;
+                logout();
                 break;
 
             default:
@@ -128,6 +132,69 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Insert the content into the #app div
         app.innerHTML = content;
+        attachPageEvents(page);
+    }
+
+    function attachPageEvents(page) {
+        if (page === "login") {
+            document.getElementById("login-form").addEventListener("submit", loginUser);
+        } else if (page === "register") {
+            document.getElementById("register-form").addEventListener("submit", registerUser);
+        }
+    }
+
+    async function loginUser(event) {
+        event.preventDefault();
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const errorMsg = document.getElementById("login-error");
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, password })
+            });
+
+            if (!response.ok) throw new Error("Invalid credentials");
+
+            const data = await response.json();
+            localStorage.setItem("token", data.token);
+            navigateTo("feed");
+        } catch (error) {
+            errorMsg.textContent = error.message;
+        }
+    }
+
+    async function registerUser(event) {
+        event.preventDefault();
+        const nickname = document.getElementById("nickname").value;
+        const age = document.getElementById("age").value;
+        const gender = document.getElementById("gender").value;
+        const firstName = document.getElementById("first-name").value;
+        const lastName = document.getElementById("last-name").value;
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const errorMsg = document.getElementById("register-error");
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/register`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nickname, age, gender, firstName, lastName, email, password })
+            });
+
+            if (!response.ok) throw new Error("Registration failed");
+
+            navigateTo("login");
+        } catch (error) {
+            errorMsg.textContent = error.message;
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem("token");
+        navigateTo("login");
     }
 
     window.navigateTo = (page) => {
