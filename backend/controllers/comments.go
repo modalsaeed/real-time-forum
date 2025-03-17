@@ -3,7 +3,6 @@ package controllers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
@@ -20,29 +19,25 @@ type CommentRequest struct {
 
 func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 	if r.Method != http.MethodPost {
-		log.Printf("createComment: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	var request CommentRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		log.Printf("createComment: Invalid request format: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
 		return
 	}
 
 	if utils.HasEmptyFields(request) {
-		log.Printf("createComment: Missing required fields: %v", request)
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
-		log.Printf("createComment: Failed to get user ID: %v", err)
-		http.Error(w, "Failed to get user ID: "+err.Error(), http.StatusUnauthorized)
+		utils.RespondWithError(w, http.StatusUnauthorized, "Failed to get user ID: "+err.Error())
 		return
 	}
 
@@ -55,33 +50,28 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 
 	err = queries.CreateComment(db, comment)
 	if err != nil {
-		log.Printf("createComment: Failed to create comment: %v", err)
-		http.Error(w, "Failed to create comment: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to create comment: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusCreated, map[string]interface{}{
 		"message": "Comment created successfully",
 	})
 }
 
 func getPostComments(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int, queryParameters models.UrlParameters) {
 	if r.Method != http.MethodGet {
-		log.Printf("getPostComments: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	comments, err := queries.GetFirstLevelComments(db, postID, queryParameters)
 	if err != nil {
-		log.Printf("getPostComments: Failed to get first level comments: %v", err)
-		http.Error(w, "Failed to get first level comments: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get first level comments: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(comments)
+	utils.RespondWithSuccess(w, http.StatusOK, comments)
 }
 
 func CommentsHandler(db *sql.DB) http.HandlerFunc {
@@ -90,15 +80,13 @@ func CommentsHandler(db *sql.DB) http.HandlerFunc {
 		parts := strings.Split(path, "/")
 
 		if len(parts) == 0 || parts[0] == "" {
-			log.Printf("CommentsHandler: Invalid URL format: No ID in url")
-			http.Error(w, "Invalid URL format: No ID in url", http.StatusBadRequest)
+			utils.RespondWithError(w, http.StatusBadRequest, "Invalid URL format: No ID in url")
 			return
 		}
 
 		commentID, err := strconv.Atoi(parts[0])
 		if err != nil {
-			log.Printf("CommentsHandler: Invalid comment ID: %v", err)
-			http.Error(w, "Invalid comment ID", http.StatusBadRequest)
+			utils.RespondWithError(w, http.StatusBadRequest, "Invalid comment ID")
 			return
 		}
 
@@ -112,8 +100,7 @@ func CommentsHandler(db *sql.DB) http.HandlerFunc {
 				deleteComment(w, r, db, commentID)
 
 			default:
-				log.Printf("CommentsHandler: Method not allowed: %s", r.Method)
-				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+				utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 			}
 		} else if len(parts) == 2 {
 			action := parts[1]
@@ -144,174 +131,147 @@ func CommentsHandler(db *sql.DB) http.HandlerFunc {
 				case http.MethodDelete:
 					deleteCommentLike(w, r, db, commentID)
 				default:
-					log.Printf("CommentsHandler: Method not allowed: %s", r.Method)
-					http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+					utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 				}
 
 			case "dislike":
 				dislikeComment(w, r, db, commentID)
 
 			default:
-				log.Printf("CommentsHandler: Invalid URL format: No valid action")
-				http.Error(w, "Invalid URL format: No valid action", http.StatusBadRequest)
+				utils.RespondWithError(w, http.StatusBadRequest, "Invalid URL format: No valid action")
 			}
 		} else {
-			log.Printf("CommentsHandler: Invalid URL format: invalid url route")
-			http.Error(w, "Invalid URL format: invalid url route", http.StatusBadRequest)
+			utils.RespondWithError(w, http.StatusBadRequest, "Invalid URL format: invalid url route")
 		}
-
 	}
 }
 
 func updateComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
 	if r.Method != http.MethodPut {
-		log.Printf("updateComment: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	var request CommentRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		log.Printf("updateComment: Invalid request format: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
 		return
 	}
 
 	if utils.HasEmptyFields(request) {
-		log.Printf("updateComment: Missing required fields: %v", request)
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 
 	err = queries.UpdateComment(db, commentID, request.Content)
 	if err != nil {
-		log.Printf("updateComment: Failed to update comment: %v", err)
-		http.Error(w, "Failed to update comment: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to update comment: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Comment updated successfully",
 	})
 }
 
 func deleteComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
 	if r.Method != http.MethodDelete {
-		log.Printf("deleteComment: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	err := queries.DeleteComment(db, commentID)
 	if err != nil {
-		log.Printf("deleteComment: Failed to delete comment: %v", err)
-		http.Error(w, "Failed to delete comment: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to delete comment: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Comment deleted successfully",
 	})
 }
 
 func getCommentReplies(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int, queryParameters models.UrlParameters) {
 	if r.Method != http.MethodGet {
-		log.Printf("getCommentReplies: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	replies, err := queries.GetCommentReplies(db, commentID, queryParameters)
 	if err != nil {
-		log.Printf("getCommentReplies: Failed to get comment replies: %v", err)
-		http.Error(w, "Failed to get comment replies: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get comment replies: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(replies)
+	utils.RespondWithSuccess(w, http.StatusOK, replies)
 }
 
 func likeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
 	if r.Method != http.MethodPost {
-		log.Printf("likeComment: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
-		log.Printf("likeComment: Failed to get user ID from cookie: %v", err)
-		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user ID from cookie: "+err.Error())
 		return
 	}
 
 	err = queries.LikeComment(db, commentID, UserID)
 	if err != nil {
-		log.Printf("likeComment: Failed to like comment: %v", err)
-		http.Error(w, "Failed to like comment: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to like comment: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Liked Comment",
 	})
 }
 
 func dislikeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
 	if r.Method != http.MethodPost {
-		log.Printf("dislikeComment: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
-		log.Printf("dislikeComment: Failed to get user ID from cookie: %v", err)
-		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user ID from cookie: "+err.Error())
 		return
 	}
 
 	err = queries.DislikeComment(db, commentID, UserID)
 	if err != nil {
-		log.Printf("dislikeComment: Failed to dislike comment: %v", err)
-		http.Error(w, "Failed to dislike comment: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to dislike comment: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Disliked Comment",
 	})
 }
 
 func deleteCommentLike(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID int) {
 	if r.Method != http.MethodDelete {
-		log.Printf("deleteCommentLike: Method not allowed: %s", r.Method)
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
-		log.Printf("deleteCommentLike: Failed to get user ID from cookie: %v", err)
-		http.Error(w, "Failed to get user ID from cookie: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user ID from cookie: "+err.Error())
 		return
 	}
 
 	err = queries.DeleteCommentLike(db, commentID, UserID)
 	if err != nil {
-		log.Printf("deleteCommentLike: Failed to delete comment like/dislike: %v", err)
-		http.Error(w, "Failed to delete comment like/dislike: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to delete comment like/dislike: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Comment Like/Dislike deleted",
 	})
 }

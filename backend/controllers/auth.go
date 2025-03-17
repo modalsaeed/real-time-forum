@@ -3,7 +3,6 @@ package controllers
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
@@ -29,28 +28,25 @@ type LoginRequest struct {
 
 func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodPost {
-		log.Printf("RegisterUser: Invalid http method")
-		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Invalid http method")
 		return
 	}
 	var request RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		log.Printf("RegisterUser: Invalid request format: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
 		return
 	}
 
 	if utils.HasEmptyFields(request) {
-		log.Printf("RegisterUser: Missing required fields")
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 
 	passwordHash, err := utils.HashPassword(request.Password)
 	if err != nil {
-		log.Printf("RegisterUser: Failed to hash password: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 
 	user := models.User{
@@ -65,101 +61,84 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	err = queries.CreateUser(db, user)
 	if err != nil {
-		log.Printf("RegisterUser: Failed to create user: %v", err)
-		http.Error(w, "Failed to create user: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to create user: "+err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusCreated, map[string]interface{}{
 		"message": "User registered successfully",
 	})
-
 }
 
 func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-
 	if r.Method != http.MethodPost {
-		log.Printf("LoginUser: Invalid http method")
-		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Invalid http method")
 		return
 	}
 
 	var request LoginRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		log.Printf("LoginUser: Invalid request format: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
 		return
 	}
 
 	if utils.HasEmptyFields(request) {
-		log.Printf("LoginUser: Missing required fields")
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 
 	user, err := queries.GetUserByIdentifier(db, request.Identifier)
-
 	if err != nil {
-		log.Printf("LoginUser: Failed to find user: %v", err)
-		http.Error(w, "Failed to find user: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to find user: "+err.Error())
 		return
 	}
 
 	if user == nil {
-		log.Printf("LoginUser: Invalid Username or Email")
-		http.Error(w, "Invalid Username or Email", http.StatusUnauthorized)
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid Username or Email")
 		return
 	}
 
 	if !utils.VerifyHash(user.PasswordHash, request.Password) {
-		log.Printf("LoginUser: Invalid Password")
-		http.Error(w, "Invalid Password", http.StatusUnauthorized)
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid Password")
 		return
 	}
 
 	websocketID := ""
 	session, err := queries.CreateSession(db, user.ID, websocketID)
 	if err != nil {
-		log.Printf("LoginUser: Failed to create session: %v", err)
-		http.Error(w, "Failed to create session: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to create session: "+err.Error())
 		return
 	}
 
 	middleware.SetSessionCookie(w, session.ID)
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Logged in Successfully",
 	})
 }
 
 func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodPost {
-		log.Printf("LogoutUser: Invalid http method")
-		http.Error(w, "Invalid http method", http.StatusMethodNotAllowed)
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Invalid http method")
 		return
 	}
 
 	sessionID, err := middleware.GetSessionIDFromCookie(r)
 	if err != nil {
-		log.Printf("LogoutUser: Invalid session: %v", err)
-		http.Error(w, "Invalid session", http.StatusUnauthorized)
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session")
 		return
 	}
 
 	err = queries.DeleteSession(db, sessionID)
 	if err != nil {
-		log.Printf("LogoutUser: Failed to log out: %v", err)
-		http.Error(w, "Failed to log out: "+err.Error(), http.StatusInternalServerError)
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to log out: "+err.Error())
 		return
 	}
 
 	middleware.ClearSessionCookie(w)
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Logged out Successfully",
 	})
 }
