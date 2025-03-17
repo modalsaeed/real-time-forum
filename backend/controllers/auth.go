@@ -13,13 +13,13 @@ import (
 )
 
 type RegisterRequest struct {
-	Username  string    `json:"username"`
-	Birthdate time.Time `json:"birthdate"`
-	Gender    string    `json:"gender"`
-	FirstName string    `json:"first_name"`
-	LastName  string    `json:"last_name"`
-	Password  string    `json:"password"`
-	Email     string    `json:"email"`
+	Username  string `json:"username"`
+	Birthdate string `json:"birthdate"`
+	Gender    string `json:"gender"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Password  string `json:"password"`
+	Email     string `json:"email"`
 }
 
 type LoginRequest struct {
@@ -43,7 +43,11 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
-
+	birthdate, err := time.Parse("2006-01-02", request.Birthdate)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to parse birthdate: "+err.Error())
+		return
+	}
 	passwordHash, err := utils.HashPassword(request.Password)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, err.Error())
@@ -55,7 +59,7 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		FirstName:    request.FirstName,
 		LastName:     request.LastName,
 		Gender:       request.Gender,
-		Birthdate:    request.Birthdate,
+		Birthdate:    birthdate,
 		PasswordHash: string(passwordHash),
 		Email:        request.Email,
 	}
