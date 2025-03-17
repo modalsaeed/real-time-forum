@@ -88,7 +88,7 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 
 		postID, err := strconv.Atoi(parts[0])
 		if err != nil {
-			utils.RespondWithError(w, http.StatusBadRequest, "Invalid post ID")
+			utils.RespondWithError(w, http.StatusBadRequest, "Invalid post ID"+err.Error())
 			return
 		}
 
@@ -180,7 +180,7 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request PostRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
@@ -251,7 +251,7 @@ func updatePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) 
 	var post models.Post
 	err := json.NewDecoder(r.Body).Decode(&post)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 

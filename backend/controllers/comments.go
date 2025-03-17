@@ -26,7 +26,7 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 	var request CommentRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
@@ -86,7 +86,7 @@ func CommentsHandler(db *sql.DB) http.HandlerFunc {
 
 		commentID, err := strconv.Atoi(parts[0])
 		if err != nil {
-			utils.RespondWithError(w, http.StatusBadRequest, "Invalid comment ID")
+			utils.RespondWithError(w, http.StatusBadRequest, "Invalid comment ID"+err.Error())
 			return
 		}
 
@@ -155,7 +155,7 @@ func updateComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID
 	var request CommentRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 

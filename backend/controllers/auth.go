@@ -28,13 +28,13 @@ type LoginRequest struct {
 
 func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	if r.Method != http.MethodPost {
-		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Invalid http method")
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 	var request RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
@@ -79,7 +79,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request LoginRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
@@ -126,7 +126,7 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	sessionID, err := middleware.GetSessionIDFromCookie(r)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session")
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session"+err.Error())
 		return
 	}
 

@@ -66,7 +66,7 @@ func createCategory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request CategoryRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
@@ -120,7 +120,7 @@ func updateCategory(w http.ResponseWriter, r *http.Request, db *sql.DB, category
 	var category models.Category
 	err := json.NewDecoder(r.Body).Decode(&category)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
 		return
 	}
 
