@@ -18,14 +18,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (loginForm) {
         loginForm.addEventListener("submit", async (event) => {
             event.preventDefault();
-            const email = document.getElementById("email").value;
+            const identifier = document.getElementById("identifier").value;
             const password = document.getElementById("password").value;
             
             try {
-                const response = await fetch("/auth/login", {
+                const response = await fetch("auth/login", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email, password })
+                    body: JSON.stringify({ identifier, password })
                 });
                 
                 const data = await response.json();

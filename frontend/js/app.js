@@ -15,8 +15,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         <section class="login-page">
                             <h2>Login</h2>
                             <form id="login-form">
-                                <label for="email">Email or Username:</label>
-                                <input type="text" id="email" name="email" required>
+                                <label for="identifier">Email or Username:</label>
+                                <input type="text" id="identifier" name="identifier" required>
                                 <label for="password">Password:</label>
                                 <input type="password" id="password" name="password" required>
                                 <button type="submit">Login</button>
@@ -144,15 +144,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function loginUser(event) {
         event.preventDefault();
-        const email = document.getElementById("email").value;
+        const identifier = document.getElementById("identifier").value;
         const password = document.getElementById("password").value;
         const errorMsg = document.getElementById("login-error");
 
         try {
-            const response = await fetch(`${API_BASE_URL}/login`, {
+            const response = await fetch(`${API_BASE_URL}auth/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ identifier, password })
             });
             
             if (!response.ok) {
@@ -166,7 +166,6 @@ document.addEventListener("DOMContentLoaded", () => {
             navigateTo("feed");
         } catch (error) {
             errorMsg.textContent = error.message;
-            console.log(error.message);
         }
     }
 
