@@ -158,7 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!response.ok) {
                 const errorData = await response.json();
                 console.log("Error details:", errorData);
-                throw new Error("Registration failed");
+                throw new Error("Login failed");
             }
 
             const data = await response.json();
@@ -219,4 +219,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const initialPage = location.hash.substring(1) || "login";
     loadPage(initialPage);
+    checkAuth();
+
+    function checkAuth() {
+        const token = localStorage.getItem("token");
+        if (!token && location.hash !== "#login" && location.hash !== "#register") {
+            navigateTo("login");
+        }
+    }
+
+    window.logout = logout;
 });
