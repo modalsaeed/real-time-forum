@@ -1,10 +1,16 @@
 document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
+    const navMenu = document.getElementById("navigationMenu");
 
     // API Base URL (Update this with your actual backend URL)
     const API_BASE_URL = "http://localhost:8080/";
 
     function loadPage(page) {
+        const token = localStorage.getItem("token");
+        if (!token && page !== "login" && page !== "register") {
+            page = "login";
+        }
+
         let content = "";
 
         // Load content for different pages
@@ -132,6 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Insert the content into the #app div
         app.innerHTML = content;
         attachPageEvents(page);
+        toggleNavMenu(page);
     }
 
     function attachPageEvents(page) {
@@ -139,6 +146,14 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("login-form").addEventListener("submit", loginUser);
         } else if (page === "register") {
             document.getElementById("register-form").addEventListener("submit", registerUser);
+        }
+    }
+
+    function toggleNavMenu(page) {
+        if (page === "login" || page === "register") {
+            navMenu.style.display = "none";
+        } else {
+            navMenu.style.display = "block";
         }
     }
 
