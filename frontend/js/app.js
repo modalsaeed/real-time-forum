@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://localhost:8080/";
 
     function loadPage(page) {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         if (!token && page !== "login" && page !== "register") {
             page = "login";
         }
@@ -108,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
             case "profile":
                 content = `
                     <div id="profile-page">
-                        <h1>Profile</h1>
+                        <h2>Profile</h2>
                         <div id="user-profile">
                             <!-- User profile info goes here -->
                         </div>
@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const data = await response.json();
-            localStorage.setItem("token", data.token);
+            sessionStorage.setItem("token", data.token);
             navigateTo("feed");
         } catch (error) {
             errorMsg.textContent = error.message;
@@ -216,9 +216,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function logout() {
-        localStorage.removeItem("token");
-        navigateTo("login");
+    async function logout() {
+        const token = sessionStorage.getItem("token");
+        try {
+            const response = await fetch(`${API_BASE_URL}auth/logout`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+
+            if (!response.ok) {
+                throw new Error("Logout failed");
+            }
+
+            sessionStorage.removeItem("token");
+            navigateTo("login");
+        } catch (error) {
+            console.error("Logout error:", error);
+        }
     }
 
     window.navigateTo = (page) => {
@@ -237,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     checkAuth();
 
     function checkAuth() {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         if (!token && location.hash !== "#login" && location.hash !== "#register") {
             navigateTo("login");
         }
