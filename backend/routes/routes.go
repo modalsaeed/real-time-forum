@@ -6,6 +6,7 @@ import (
 
 	"real-time-forum/backend/controllers"
 	"real-time-forum/backend/middleware"
+	"real-time-forum/backend/utils"
 )
 
 func SetupRoutes(db *sql.DB) *http.ServeMux {
@@ -76,6 +77,13 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 			},
 		)),
 	))
+
+	apiMux := http.NewServeMux()
+	apiMux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		utils.RespondWithError(w, http.StatusNotFound, "API endpoint not found")
+	}))
+
+	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
 
 	fs := http.FileServer(http.Dir("./frontend"))
 	mux.Handle("/", fs)
