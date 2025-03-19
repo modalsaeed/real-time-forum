@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const token = sessionStorage.getItem("token");
         try {
             console.log(`Fetching posts with query: ${query}`);
-            const response = await fetch(`${API_BASE_URL}posts?Search=${query}`, {
+            const response = await fetch(`${API_BASE_URL}posts?search=${query}`, {
                 method: "GET",
                 headers: { "Authorization": `Bearer ${token}` }
             });
@@ -30,23 +30,34 @@ document.addEventListener("DOMContentLoaded", () => {
         postsContainer.innerHTML = ""; // Clear existing posts
 
         if (!Array.isArray(posts)) {
-            console.error("Posts is not an array:", posts);
-            return;
-        }
-
-        posts.forEach(post => {
             const postElement = document.createElement("div");
-            postElement.className = "post";
-            postElement.innerHTML = `
-                <h3>${post.title}</h3>
-                <p>${post.content}</p>
-                <p><strong>Author:</strong> ${post.user_id}</p>
-                <p><strong>Created At:</strong> ${new Date(post.created_at).toLocaleString()}</p>
-                <button onclick="fetchComments(${post.id})">View Comments</button>
-                <div id="comments-container-${post.id}" class="comments-container"></div>
-            `;
-            postsContainer.appendChild(postElement);
-        });
+                postElement.className = "post";
+                postElement.innerHTML = `
+                    <h3>${posts.title}</h3>
+                    <p>${posts.content}</p>
+                    <p><strong>Author:</strong> ${posts.user_id}</p>
+                    <p><strong>Created At:</strong> ${new Date(posts.created_at).toLocaleString()}</p>
+                    <button onclick="fetchComments(${posts.id})">View Comments</button>
+                    <div id="comments-container-${posts.id}" class="comments-container"></div>
+                `;
+                postsContainer.appendChild(postElement);
+            return;
+        } else {
+            posts.forEach(post => {
+                const postElement = document.createElement("div");
+                postElement.className = "post";
+                postElement.innerHTML = `
+                    <h3>${post.title}</h3>
+                    <p>${post.content}</p>
+                    <p><strong>Author:</strong> ${post.user_id}</p>
+                    <p><strong>Created At:</strong> ${new Date(post.created_at).toLocaleString()}</p>
+                    <button onclick="fetchComments(${post.id})">View Comments</button>
+                    <div id="comments-container-${post.id}" class="comments-container"></div>
+                `;
+                postsContainer.appendChild(postElement);
+            });
+        }
+        
     }
 
     async function fetchComments(postId) {
@@ -253,6 +264,15 @@ document.addEventListener("DOMContentLoaded", () => {
         fetchPosts(query);
     }
 
+    function filterByCategory() {
+        const categoryId = document.getElementById("category-dropdown").value;
+        if (categoryId) {
+            fetchPostsByCategory(categoryId);
+        } else {
+            fetchPosts();
+        }
+    }
+
     window.fetchPosts = fetchPosts;
     window.fetchComments = fetchComments;
     window.createPost = createPost;
@@ -264,4 +284,5 @@ document.addEventListener("DOMContentLoaded", () => {
     window.deleteCategory = deleteCategory;
     window.fetchPostsByCategory = fetchPostsByCategory;
     window.searchPosts = searchPosts;
+    window.filterByCategory = filterByCategory;
 });
