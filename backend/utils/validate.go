@@ -1,31 +1,22 @@
 package utils
 
 import (
-	"reflect"
-	"time"
+	"database/sql"
+	"fmt"
 )
 
-func HasEmptyFields(s interface{}) bool {
-	v := reflect.ValueOf(s)
+func CheckFieldUniqueness(db *sql.DB, tableName, fieldName, fieldValue string) error {
+	query := fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE %s = ?", tableName, fieldName)
 
-	for i := 0; i < v.NumField(); i++ {
-		field := v.Field(i)
-
-		switch field.Kind() {
-		case reflect.String:
-			if field.String() == "" {
-				return true
-			}
-		case reflect.Struct:
-			if field.Type() == reflect.TypeOf(time.Time{}) && field.Interface().(time.Time).IsZero() {
-				return true
-			}
-		case reflect.Array, reflect.Slice:
-			if field.Len() == 0 {
-				return true
-			}
-		}
-
+	var count int
+	err := db.QueryRow(query, fieldValue).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("database error checking %s uniqueness: %w", fieldName, err)
 	}
-	return false
+
+	if count > 0 {
+		return fmt.Errorf("%s '%s' is already taken", fieldName, fieldValue)
+	}
+
+	return nil
 }

@@ -23,10 +23,7 @@ func PostsHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost:
-			authHandler := middleware.AuthMiddleware(db, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				createPost(w, r, db)
-			}))
-			authHandler.ServeHTTP(w, r)
+			createPost(w, r, db)
 		case http.MethodGet:
 
 			page, err := strconv.Atoi(r.URL.Query().Get("page"))
@@ -108,7 +105,6 @@ func PostHandler(db *sql.DB) http.HandlerFunc {
 				utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 
 			}
-
 		} else if len(parts) == 2 {
 			action := parts[1]
 
@@ -181,11 +177,6 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
-		return
-	}
-
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 

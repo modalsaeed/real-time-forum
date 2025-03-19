@@ -31,7 +31,6 @@ func AuthMiddleware(db *sql.DB, next http.Handler) http.Handler {
 				return
 			}
 
-			http.Error(w, "Session expired", http.StatusUnauthorized)
 			utils.RespondWithError(w, http.StatusUnauthorized, "Session expired")
 			return
 		}

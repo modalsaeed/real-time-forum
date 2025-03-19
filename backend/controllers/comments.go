@@ -30,11 +30,6 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 		return
 	}
 
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
-		return
-	}
-
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusUnauthorized, "Failed to get user ID: "+err.Error())
@@ -156,11 +151,6 @@ func updateComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
-		return
-	}
-
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 

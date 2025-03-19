@@ -35,14 +35,10 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request RegisterRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format: "+err.Error())
 		return
 	}
 
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
-		return
-	}
 	birthdate, err := time.Parse("2006-01-02", request.Birthdate)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to parse birthdate: "+err.Error())
@@ -62,6 +58,16 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		Birthdate:    birthdate,
 		PasswordHash: string(passwordHash),
 		Email:        request.Email,
+	}
+
+	if err := utils.CheckFieldUniqueness(db, "users", "username", user.Username); err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := utils.CheckFieldUniqueness(db, "users", "email", user.Email); err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	err = queries.CreateUser(db, user)
@@ -84,12 +90,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	var request LoginRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
-		return
-	}
-
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format: "+err.Error())
 		return
 	}
 
@@ -131,7 +132,7 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	sessionID, err := middleware.GetSessionIDFromCookie(r)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session"+err.Error())
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session: "+err.Error())
 		return
 	}
 

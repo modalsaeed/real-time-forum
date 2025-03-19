@@ -70,11 +70,6 @@ func createCategory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
-		return
-	}
-
 	err = queries.CreateCategory(db, request.Name, request.ImagePath, request.Description)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to create category: "+err.Error())
