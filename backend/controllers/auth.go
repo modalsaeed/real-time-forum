@@ -39,10 +39,6 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
-		return
-	}
 	birthdate, err := time.Parse("2006-01-02", request.Birthdate)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to parse birthdate: "+err.Error())
@@ -85,11 +81,6 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format: "+err.Error())
-		return
-	}
-
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
 		return
 	}
 

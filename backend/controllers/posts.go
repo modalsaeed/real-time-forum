@@ -180,11 +180,6 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
-	if utils.HasEmptyFields(request) {
-		utils.RespondWithError(w, http.StatusBadRequest, "Missing required fields")
-		return
-	}
-
 	UserID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusUnauthorized, "Failed to get user ID: "+err.Error())
