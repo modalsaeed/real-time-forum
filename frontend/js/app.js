@@ -70,8 +70,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 content = `
                     <div id="feed-page">
                         <section class="feed-page">
-                            <h2>Post Feed</h2>
+                            <h2>Posts Feed</h2>
                             <button onclick="navigateTo('create-post')">Create New Post</button>
+                            <input type="text" id="search-bar" placeholder="Search posts..." oninput="searchPosts()">
                             <div id="posts-container">
                                 <!-- Posts will be dynamically inserted here -->
                             </div>
@@ -139,6 +140,10 @@ document.addEventListener("DOMContentLoaded", () => {
         app.innerHTML = content;
         attachPageEvents(page);
         toggleNavMenu(page);
+
+        if (page === "feed") {
+            fetchPosts();
+        }
     }
 
     function attachPageEvents(page) {
