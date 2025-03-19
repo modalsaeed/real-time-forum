@@ -1,10 +1,16 @@
 document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
+    const navMenu = document.getElementById("navigationMenu");
 
     // API Base URL (Update this with your actual backend URL)
     const API_BASE_URL = "http://localhost:8080/";
 
     function loadPage(page) {
+        const token = sessionStorage.getItem("token");
+        if (!token && page !== "login" && page !== "register") {
+            page = "login";
+        }
+
         let content = "";
 
         // Load content for different pages
@@ -64,8 +70,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 content = `
                     <div id="feed-page">
                         <section class="feed-page">
-                            <h2>Post Feed</h2>
+                            <h2>Posts Feed</h2>
                             <button onclick="navigateTo('create-post')">Create New Post</button>
+                            <input type="text" id="search-bar" placeholder="Search posts..." oninput="searchPosts()">
+                            <select id="category-dropdown" onchange="filterByCategory()">
+                                <option value="">All Categories</option>
+                                <option value="1">Category 1</option>
+                                <option value="2">Category 2</option>
+                            </select>
                             <div id="posts-container">
                                 <!-- Posts will be dynamically inserted here -->
                             </div>
@@ -102,7 +114,7 @@ document.addEventListener("DOMContentLoaded", () => {
             case "profile":
                 content = `
                     <div id="profile-page">
-                        <h1>Profile</h1>
+                        <h2>Profile</h2>
                         <div id="user-profile">
                             <!-- User profile info goes here -->
                         </div>
@@ -132,6 +144,11 @@ document.addEventListener("DOMContentLoaded", () => {
         // Insert the content into the #app div
         app.innerHTML = content;
         attachPageEvents(page);
+        toggleNavMenu(page);
+
+        if (page === "feed") {
+            fetchPosts();
+        }
     }
 
     function attachPageEvents(page) {
@@ -139,6 +156,14 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("login-form").addEventListener("submit", loginUser);
         } else if (page === "register") {
             document.getElementById("register-form").addEventListener("submit", registerUser);
+        }
+    }
+
+    function toggleNavMenu(page) {
+        if (page === "login" || page === "register") {
+            navMenu.style.display = "none";
+        } else {
+            navMenu.style.display = "block";
         }
     }
 
@@ -158,11 +183,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!response.ok) {
                 const errorData = await response.json();
                 console.log("Error details:", errorData);
-                throw new Error("Registration failed");
+                throw new Error("Login failed");
             }
 
             const data = await response.json();
-            localStorage.setItem("token", data.token);
+            sessionStorage.setItem("token", data.token);
             navigateTo("feed");
         } catch (error) {
             errorMsg.textContent = error.message;
@@ -201,9 +226,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function logout() {
-        localStorage.removeItem("token");
-        navigateTo("login");
+    async function logout() {
+        const token = sessionStorage.getItem("token");
+        try {
+            const response = await fetch(`${API_BASE_URL}auth/logout`, {
+                method: "POST",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+
+            if (!response.ok) {
+                throw new Error("Logout failed");
+            }
+
+            sessionStorage.removeItem("token");
+            navigateTo("login");
+        } catch (error) {
+            console.error("Logout error:", error);
+        }
     }
 
     window.navigateTo = (page) => {
@@ -219,4 +258,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const initialPage = location.hash.substring(1) || "login";
     loadPage(initialPage);
+    checkAuth();
+
+    function checkAuth() {
+        const token = sessionStorage.getItem("token");
+        if (!token && location.hash !== "#login" && location.hash !== "#register") {
+            navigateTo("login");
+        }
+    }
+
+    window.logout = logout;
 });
