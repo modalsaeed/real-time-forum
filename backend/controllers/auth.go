@@ -60,6 +60,16 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		Email:        request.Email,
 	}
 
+	if err := utils.CheckFieldUniqueness(db, "users", "username", user.Username); err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if err := utils.CheckFieldUniqueness(db, "users", "email", user.Email); err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	err = queries.CreateUser(db, user)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to create user: "+err.Error())
