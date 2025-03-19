@@ -11,26 +11,27 @@ import (
 
 func SetupRoutes(db *sql.DB) *http.ServeMux {
 	mux := http.NewServeMux()
+	apiMux := http.NewServeMux()
 
-	mux.HandleFunc("/auth/register", middleware.ValidationMiddleware(middleware.UserRegistrationValidator())(
+	apiMux.HandleFunc("/auth/register", middleware.ValidationMiddleware(middleware.UserRegistrationValidator())(
 		func(w http.ResponseWriter, r *http.Request) {
 			controllers.RegisterUser(w, r, db)
 		},
 	))
 
-	mux.HandleFunc("/auth/login", middleware.ValidationMiddleware(middleware.LoginValidator())(
+	apiMux.HandleFunc("/auth/login", middleware.ValidationMiddleware(middleware.LoginValidator())(
 		func(w http.ResponseWriter, r *http.Request) {
 			controllers.LoginUser(w, r, db)
 		},
 	))
 
-	mux.Handle("/auth/logout", middleware.AuthMiddleware(db, http.HandlerFunc(
+	apiMux.Handle("/auth/logout", middleware.AuthMiddleware(db, http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			controllers.LogoutUser(w, r, db)
 		},
 	)))
 
-	mux.Handle("/categories", middleware.AuthMiddleware(db,
+	apiMux.Handle("/categories", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.CategoryValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.CategoriesHandler(db)(w, r)
@@ -38,7 +39,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	mux.Handle("/categories/", middleware.AuthMiddleware(db,
+	apiMux.Handle("/categories/", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.CategoryValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.CategoryHandler(db)(w, r)
@@ -46,7 +47,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	mux.Handle("/posts", middleware.AuthMiddleware(db,
+	apiMux.Handle("/posts", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.PostValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.PostsHandler(db)(w, r)
@@ -54,7 +55,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	mux.Handle("/posts/", middleware.AuthMiddleware(db,
+	apiMux.Handle("/posts/", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.PostValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.PostHandler(db)(w, r)
@@ -62,7 +63,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	mux.Handle("/comments/", middleware.AuthMiddleware(db,
+	apiMux.Handle("/comments/", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.CommentsHandler(db)(w, r)
@@ -70,7 +71,7 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	mux.Handle("/chat", middleware.AuthMiddleware(db,
+	apiMux.Handle("/chat", middleware.AuthMiddleware(db,
 		middleware.ValidationMiddleware(middleware.MessageValidator())(http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				controllers.WebSocketHandler(w, r, db)
@@ -78,7 +79,6 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	apiMux := http.NewServeMux()
 	apiMux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		utils.RespondWithError(w, http.StatusNotFound, "API endpoint not found")
 	}))
