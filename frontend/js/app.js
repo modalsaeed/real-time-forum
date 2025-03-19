@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const navMenu = document.getElementById("navigationMenu");
 
     // API Base URL (Update this with your actual backend URL)
-    const API_BASE_URL = "http://localhost:8080/";
+    const API_BASE_URL = "http://localhost:8080/api/";
 
     function loadPage(page) {
         const token = sessionStorage.getItem("token");
