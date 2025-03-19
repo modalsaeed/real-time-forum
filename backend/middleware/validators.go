@@ -35,7 +35,9 @@ func PostValidator() *Validator {
 		AddRule("content", IsRequired()).
 		AddRule("content", MinLength(10)).
 		AddRule("categories", IsRequired()).
-		AddRule("categories", MinLength(1))
+		AddRule("categories", ArrayMinLength(1)).
+		AddRule("categories", ArrayOfIntegers()).
+		AddRule("categories", ArrayUnique())
 }
 
 func CommentValidator() *Validator {
