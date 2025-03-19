@@ -139,9 +139,13 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 	case "top":
 		sortQuery = `((likes-dislikes) * 3 + comments * 2) / ((strftime('%s', 'now') - strftime('%s', p.created_at)) / 3600 + 1) DESC`
 	}
-	
+
 	if queryParameters.Search != "" {
-		searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
+		if len(queryParameters.Filter) > 0 {
+			searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
+		} else {
+			searchQuery = fmt.Sprintf(`WHERE p.title LIKE "%s"`, "%"+queryParameters.Search+"%")
+		}
 	} else {
 		searchQuery = ""
 	}
