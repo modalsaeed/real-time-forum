@@ -1,0 +1,12 @@
+# Ignore database file
+database.db
+
+# Ignore all SQLite database files
+*.db
+
+# Ignore logs
+logs/
+*.log
+
+# Ignore environment files
+.env
