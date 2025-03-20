@@ -18,7 +18,7 @@ func CreatePost(db *sql.DB, post models.Post) error {
 	if err != nil {
 		return err
 	}
-	err = AssignCategoriesToPost(db, int(postID), post.Categories)
+	err = AssignCategoriesToPost(db, int(postID), post.CategoriesIDs)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,12 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 		return nil, err
 	}
 
-	post.Categories, err = GetPostCategories(db, post.ID)
+	post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +204,12 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 			return nil, err
 		}
 
-		post.Categories, err = GetPostCategories(db, post.ID)
+		post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -225,7 +235,7 @@ func AssignCategoriesToPost(db *sql.DB, postID int, categoryIDs []int) error {
 	return nil
 }
 
-func GetPostCategories(db *sql.DB, postID int) ([]int, error) {
+func GetPostCategoriesIDs(db *sql.DB, postID int) ([]int, error) {
 	var categoryIDs []int
 
 	query := `SELECT category_id FROM post_categories WHERE post_id = ?`

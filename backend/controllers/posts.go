@@ -187,10 +187,10 @@ func createPost(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 
 	post := models.Post{
-		Title:      request.Title,
-		Content:    request.Content,
-		UserID:     UserID,
-		Categories: request.Categories,
+		Title:         request.Title,
+		Content:       request.Content,
+		UserID:        UserID,
+		CategoriesIDs: request.Categories,
 	}
 
 	err = queries.CreatePost(db, post)
