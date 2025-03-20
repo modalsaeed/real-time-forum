@@ -44,6 +44,7 @@ func RegisterUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to parse birthdate: "+err.Error())
 		return
 	}
+
 	passwordHash, err := utils.HashPassword(request.Password)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, err.Error())

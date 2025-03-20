@@ -85,5 +85,5 @@ CREATE TABLE IF NOT EXISTS sessions (
     websocket_id TEXT,
     last_activity DATETIME DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 )
