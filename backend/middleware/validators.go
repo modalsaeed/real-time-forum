@@ -64,7 +64,8 @@ func MessageValidator() *Validator {
 		AddRule("content", MinLength(1)).
 		AddRule("content", MaxLength(2000)).
 		AddRule("receiver_id", IsRequired()).
-		AddRule("sender_id", IsRequired())
+		AddRule("sender_id", IsRequired()).
+		AddRule("type", IsRequired())
 }
 
 func UpdateUserValidator() *Validator {
