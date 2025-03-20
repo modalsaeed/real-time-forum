@@ -1,7 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
     const navMenu = document.getElementById("navigationMenu");
-    const loginNavItem = document.getElementById("login-nav-item");
+    let loginNavItem = null;
+    let registerNavItem = null;
 
     // API Base URL (Update this with your actual backend URL)
     const API_BASE_URL = "http://localhost:8080/api/";
@@ -169,11 +170,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function toggleLoginNavItem() {
+        loginNavItem = document.getElementById("login-nav-item");
+        registerNavItem = document.getElementById("register-nav-item");
         const token = sessionStorage.getItem("token");
         if (token) {
             loginNavItem.style.display = "none";
+            registerNavItem.style.display = "none";
         } else {
             loginNavItem.style.display = "block";
+            registerNavItem.style.display = "block";
         }
     }
 
