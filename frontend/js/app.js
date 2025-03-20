@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <section class="feed-page">
                             <h2>Posts Feed</h2>
                             <button onclick="navigateTo('create-post')">Create New Post</button>
-                            <input type="text" id="search-bar" placeholder="Search posts..." oninput="searchPosts()">
+                            <input type="text" id="search-bar" placeholder="Search posts..." oninput="debouncedSearchPosts()">
                             <select id="category-dropdown" onchange="filterByCategory()">
                                 <option value="">All Categories</option>
                                 <option value="1">Category 1</option>

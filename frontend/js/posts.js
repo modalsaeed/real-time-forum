@@ -1,6 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://localhost:8080/api/";
 
+    // Debounce utility function
+    function debounce(func, wait) {
+        let timeout;
+        return function(...args) {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => func.apply(this, args), wait);
+        };
+    }
+
     async function fetchPosts(query = "") {
         const token = sessionStorage.getItem("token");
         try {
@@ -263,6 +272,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const query = document.getElementById("search-bar").value;
         fetchPosts(query);
     }
+
+    // Wrap the searchPosts function with debounce
+    const debouncedSearchPosts = debounce(searchPosts, 300);
 
     function filterByCategory() {
         const categoryId = document.getElementById("category-dropdown").value;
