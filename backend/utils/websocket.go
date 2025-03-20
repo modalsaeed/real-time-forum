@@ -1,9 +1,13 @@
 package utils
 
 import (
+	"database/sql"
+	"log"
 	"sync"
+	"time"
 
 	"real-time-forum/backend/database/models"
+	"real-time-forum/backend/database/queries"
 )
 
 type Hub struct {
@@ -29,25 +33,115 @@ func RunHub() {
 			WebSocketHub.Clients[client.WebSocketID] = client
 			WebSocketHub.Mutex.Unlock()
 
+			go func() {
+				onlineStatusMsg := models.Message{
+					Type:      "status_update",
+					Content:   "online",
+					SenderID:  client.UserID,
+					CreatedAt: time.Now(),
+				}
+				WebSocketHub.Broadcast <- onlineStatusMsg
+			}()
+
 		case client := <-WebSocketHub.Unregister:
 			WebSocketHub.Mutex.Lock()
 			if _, ok := WebSocketHub.Clients[client.WebSocketID]; ok {
+
 				delete(WebSocketHub.Clients, client.WebSocketID)
 				close(client.SendChan)
+				log.Printf("Client disconnected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
+				log.Printf("Current connected clients: %d", len(WebSocketHub.Clients))
+
+				go func(userID int) {
+					offlineStatusMsg := models.Message{
+						Type:      "status_update",
+						Content:   "offline",
+						SenderID:  client.UserID,
+						CreatedAt: time.Now(),
+					}
+					WebSocketHub.Broadcast <- offlineStatusMsg
+				}(client.UserID)
+
 			}
 			WebSocketHub.Mutex.Unlock()
 
 		case message := <-WebSocketHub.Broadcast:
+			// log.Printf("Broadcasting message of type: %s from user %d to user %d",
+			// 	message.Type, message.SenderID, message.ReceiverID)
+
 			WebSocketHub.Mutex.RLock()
-			for _, client := range WebSocketHub.Clients {
-				select {
-				case client.SendChan <- message:
-				default:
-					close(client.SendChan)
-					delete(WebSocketHub.Clients, client.WebSocketID)
+
+			switch message.Type {
+			case "chat":
+				for _, client := range WebSocketHub.Clients {
+					if client.UserID == message.ReceiverID || client.UserID == message.SenderID {
+						select {
+						case client.SendChan <- message:
+							// Message sent successfully
+						case <-time.After(100 * time.Millisecond):
+							// Sending timed out, close the client connection
+							close(client.SendChan)
+							delete(WebSocketHub.Clients, client.WebSocketID)
+						}
+					}
+				}
+			case "typing_start", "typing_end":
+				for _, client := range WebSocketHub.Clients {
+					if client.UserID == message.ReceiverID {
+						select {
+						case client.SendChan <- message:
+							// Message sent successfully
+						case <-time.After(100 * time.Millisecond):
+							// Sending timed out, close the client connection
+							close(client.SendChan)
+							delete(WebSocketHub.Clients, client.WebSocketID)
+						}
+					}
+				}
+			case "status_update":
+				for _, client := range WebSocketHub.Clients {
+					select {
+					case client.SendChan <- message:
+						// Message sent successfully
+					case <-time.After(100 * time.Millisecond):
+						// Sending timed out, close the client connection
+						close(client.SendChan)
+						delete(WebSocketHub.Clients, client.WebSocketID)
+					}
 				}
 			}
+
 			WebSocketHub.Mutex.RUnlock()
+
 		}
 	}
+}
+
+func GetOnlineUsers(db *sql.DB) ([]models.UserStatus, error) {
+	allUsers, err := queries.GetAllUsers(db)
+	if err != nil {
+		return nil, err
+	}
+
+	WebSocketHub.Mutex.RLock()
+	onlineUserMap := make(map[int]bool)
+	for _, client := range WebSocketHub.Clients {
+		onlineUserMap[client.UserID] = true
+	}
+	WebSocketHub.Mutex.RUnlock()
+
+	var userStatusList []models.UserStatus
+	for _, user := range allUsers {
+		status := "offline"
+		if onlineUserMap[user.ID] {
+			status = "online"
+		}
+
+		userStatusList = append(userStatusList, models.UserStatus{
+			User:   user,
+			Status: status,
+		})
+	}
+
+	return userStatusList, nil
 }
