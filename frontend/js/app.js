@@ -1,6 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
     const app = document.getElementById("app");
     const navMenu = document.getElementById("navigationMenu");
+    const loginNavItem = document.getElementById("login-nav-item");
 
     // API Base URL (Update this with your actual backend URL)
     const API_BASE_URL = "http://localhost:8080/api/";
@@ -167,6 +168,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function toggleLoginNavItem() {
+        const token = sessionStorage.getItem("token");
+        if (token) {
+            loginNavItem.style.display = "none";
+        } else {
+            loginNavItem.style.display = "block";
+        }
+    }
+
     async function loginUser(event) {
         event.preventDefault();
         const identifier = document.getElementById("identifier").value;
@@ -188,6 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const data = await response.json();
             sessionStorage.setItem("token", data.token);
+            toggleLoginNavItem();
             navigateTo("feed");
         } catch (error) {
             errorMsg.textContent = error.message;
@@ -239,6 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             sessionStorage.removeItem("token");
+            toggleLoginNavItem();
             navigateTo("login");
         } catch (error) {
             console.error("Logout error:", error);
@@ -259,6 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const initialPage = location.hash.substring(1) || "login";
     loadPage(initialPage);
     checkAuth();
+    toggleLoginNavItem();
 
     function checkAuth() {
         const token = sessionStorage.getItem("token");
