@@ -79,6 +79,20 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
+	apiMux.Handle("/users/", middleware.AuthMiddleware(db,
+		middleware.ValidationMiddleware(middleware.UpdateUserValidator())(http.HandlerFunc(
+			func(w http.ResponseWriter, r *http.Request) {
+				controllers.UserHandler(db)(w, r)
+			},
+		)),
+	))
+
+	apiMux.Handle("/users/me", middleware.AuthMiddleware(db, http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			controllers.MeHandler(w, r, db)
+		}),
+	))
+
 	apiMux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		utils.RespondWithError(w, http.StatusNotFound, "API endpoint not found")
 	}))
