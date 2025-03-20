@@ -216,7 +216,25 @@ func getPosts(w http.ResponseWriter, r *http.Request, db *sql.DB, parameters mod
 		return
 	}
 
-	utils.RespondWithSuccess(w, http.StatusOK, posts)
+	totalPosts, err := queries.GetPostsCount(db, parameters)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get post count: "+err.Error())
+		return
+	}
+
+	totalPages := (totalPosts + parameters.Limit - 1) / parameters.Limit
+
+	response := map[string]interface{}{
+		"posts": posts,
+		"pagination": map[string]interface{}{
+			"current_page":   parameters.Page,
+			"total_pages":    totalPages,
+			"total_items":    totalPosts,
+			"items_per_page": parameters.Limit,
+		},
+	}
+
+	utils.RespondWithSuccess(w, http.StatusOK, response)
 }
 
 func getPost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
