@@ -15,3 +15,8 @@ type User struct {
 	ImagePath    string    `json:"image_path"`
 	Email        string    `json:"email"`
 }
+
+type UserStatus struct {
+	User   *User  `json:"user"`
+	Status string `json:"status"` // "online" or "offline"
+}
