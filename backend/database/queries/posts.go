@@ -249,3 +249,47 @@ func GetPostCategories(db *sql.DB, postID int) ([]int, error) {
 
 	return categoryIDs, nil
 }
+
+func GetPostsCount(db *sql.DB, queryParameters models.UrlParameters) (int, error) {
+	var query string
+	var searchQuery string
+	var params []interface{}
+	var totalPosts int
+
+	if queryParameters.Search != "" {
+		if len(queryParameters.Filter) > 0 {
+			searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
+		} else {
+			searchQuery = fmt.Sprintf(`WHERE p.title LIKE "%s"`, "%"+queryParameters.Search+"%")
+		}
+	} else {
+		searchQuery = ""
+	}
+
+	if len(queryParameters.Filter) > 0 {
+		categoryPlaceholders := strings.Repeat("?,", len(queryParameters.Filter)-1) + "?"
+
+		query = fmt.Sprintf(`
+            SELECT COUNT(DISTINCT p.id)
+            FROM posts p
+            JOIN post_categories pc ON p.id = pc.post_id
+            WHERE pc.category_id IN (%s)
+            %s`, categoryPlaceholders, searchQuery)
+
+		for _, categoryID := range queryParameters.Filter {
+			params = append(params, categoryID)
+		}
+	} else {
+		query = fmt.Sprintf(`
+            SELECT COUNT(p.id)
+            FROM posts p
+            %s`, searchQuery)
+	}
+
+	err := db.QueryRow(query, params...).Scan(&totalPosts)
+	if err != nil {
+		return 0, err
+	}
+
+	return totalPosts, nil
+}
