@@ -2,11 +2,14 @@ package controllers
 
 import (
 	"database/sql"
+	"encoding/json"
+	"log"
 	"net/http"
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -52,6 +55,31 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.WebSocketHub.Register <- client
 
+	// Add this to WebSocketHandler after registering the client
+	log.Printf("Client connected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
+	utils.WebSocketHub.Mutex.RLock()
+	log.Printf("Current connected clients: %d", len(utils.WebSocketHub.Clients))
+	utils.WebSocketHub.Mutex.RUnlock()
+
+	go func() {
+		// Wait a short time to ensure client is registered
+		time.Sleep(100 * time.Millisecond)
+
+		userStatusList, err := utils.GetOnlineUsers(db)
+		if err == nil {
+			userListData, err := json.Marshal(userStatusList)
+			if err == nil {
+				userListMsg := models.Message{
+					Type:       "user_list_response",
+					Content:    string(userListData),
+					ReceiverID: client.UserID,
+					CreatedAt:  time.Now(),
+				}
+				client.SendChan <- userListMsg
+			}
+		}
+	}()
+
 	go handleMessages(client, db)
 	go writeMessages(client, db)
 }
@@ -69,12 +97,65 @@ func handleMessages(client *models.Client, db *sql.DB) {
 			break
 		}
 
-		dbMessage, err := queries.CreateMessage(db, msg.SenderID, msg.ReceiverID, msg.Content, msg.Type)
-		if err != nil {
-			continue
+		if msg.SenderID != client.UserID {
+			log.Printf("Attempted message spoofing: Client UserID=%d tried to send as UserID=%d",
+				client.UserID, msg.SenderID)
+
+			// Override the sender_id with the authenticated user's ID
+			msg.SenderID = client.UserID
 		}
 
-		utils.WebSocketHub.Broadcast <- *dbMessage
+		switch msg.Type {
+		case "chat":
+			receiverExists, err := queries.UserExists(db, msg.ReceiverID)
+			if err != nil || !receiverExists {
+				log.Printf("Invalid receiver ID: %d", msg.ReceiverID)
+				continue
+			}
+
+			// log.Printf("Received chat message from user %d to user %d: %s",
+			// 	msg.SenderID, msg.ReceiverID, msg.Content)
+
+			dbMessage, err := queries.CreateMessage(db, msg.SenderID, msg.ReceiverID, msg.Content, msg.Type)
+			if err != nil {
+				continue
+			}
+
+			// log.Printf("Message saved to database with ID: %d", dbMessage.ID)
+			utils.WebSocketHub.Broadcast <- *dbMessage
+
+		case "typing_start", "typing_end":
+			msg.CreatedAt = time.Now()
+			utils.WebSocketHub.Broadcast <- msg
+
+		case "user_list_request":
+			userStatusList, err := utils.GetOnlineUsers(db)
+			if err != nil {
+				errorMsg := models.Message{
+					Type:       "error",
+					Content:    "Failed to get online users" + err.Error(),
+					ReceiverID: client.UserID,
+					CreatedAt:  time.Now(),
+				}
+				client.SendChan <- errorMsg
+				continue
+			}
+
+			userListData, err := json.Marshal(userStatusList)
+			if err != nil {
+				continue
+			}
+
+			userListMsg := models.Message{
+				Type:       "user_list_response",
+				Content:    string(userListData),
+				ReceiverID: client.UserID,
+				CreatedAt:  time.Now(),
+			}
+
+			client.SendChan <- userListMsg
+
+		}
 	}
 }
 
@@ -83,6 +164,10 @@ func writeMessages(client *models.Client, db *sql.DB) {
 		err := client.Conn.WriteJSON(msg)
 		if err != nil {
 			break
+		}
+
+		if msg.Type == "chat" && msg.ReceiverID == client.UserID && msg.ID > 0 {
+			go queries.MarkMessageAsRead(db, msg.ID)
 		}
 	}
 	client.Conn.Close()
