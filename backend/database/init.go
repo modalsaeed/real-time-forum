@@ -37,3 +37,11 @@ func InitializeDB(db *sql.DB, schemaFile string) error {
 	log.Println("Database schema initialized successfully")
 	return nil
 }
+
+func CleanupAllSessions(db *sql.DB) error {
+	_, err := db.Exec(`DELETE FROM sessions`)
+	if err != nil {
+		return fmt.Errorf("Failed to delete all sessions: %w", err)
+	}
+	return nil
+}

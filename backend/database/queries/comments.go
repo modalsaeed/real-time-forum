@@ -206,3 +206,20 @@ func DeleteCommentLike(db *sql.DB, commentID, userID int) error {
 	_, err := db.Exec(query, commentID, userID)
 	return err
 }
+
+func GetCommentsCount(db *sql.DB, postID int) (int, error) {
+	var totalComments int
+
+	query := `
+        SELECT COUNT(*)
+        FROM comments
+        WHERE post_id = ? AND parent_id IS NULL
+    `
+
+	err := db.QueryRow(query, postID).Scan(&totalComments)
+	if err != nil {
+		return 0, err
+	}
+
+	return totalComments, nil
+}

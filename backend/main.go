@@ -3,9 +3,12 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
 	"real-time-forum/backend/database"
 	"real-time-forum/backend/routes"
 	"real-time-forum/backend/utils"
+	"syscall"
 )
 
 func main() {
@@ -26,11 +29,36 @@ func main() {
 
 	go utils.RunHub()
 
-	log.Println("Starting Server...")
-	log.Println("Listening on port 8080...")
-	err = http.ListenAndServe(":8080", mux)
-	if err != nil {
-		log.Fatal("Server failed to start: ", err)
+	// Add session cleanup on server shutdown
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+
+	// Start server in a goroutine so it doesn't block
+	server := &http.Server{
+		Addr:    ":8080",
+		Handler: mux,
 	}
+
+	go func() {
+		log.Println("Starting Server...")
+		log.Println("Listening on port 8080...")
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server failed to start: %v", err)
+		}
+	}()
+
+	// Block until we receive a signal
+	<-c
+	log.Println("Server shutting down, cleaning up sessions...")
+
+	// Perform cleanup
+	if err := database.CleanupAllSessions(db); err != nil {
+		log.Printf("Error cleaning up sessions: %v", err)
+	} else {
+		log.Println("Sessions cleaned up successfully")
+	}
+
+	// Exit gracefully
+	os.Exit(0)
 
 }

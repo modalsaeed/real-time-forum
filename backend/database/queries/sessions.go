@@ -9,11 +9,16 @@ import (
 )
 
 func CreateSession(db *sql.DB, userID int, websocketID string) (*models.Session, error) {
+	err := DeleteSessionsByUserID(db, userID)
+	if err != nil {
+		return nil, err
+	}
+
 	sessionID := uuid.New().String()
 	expiresAt := time.Now().Add(24 * time.Hour)
 
 	query := `INSERT INTO sessions (id,user_id,websocket_id,expires_at) VALUES (?,?,?,?)`
-	_, err := db.Exec(query, sessionID, userID, websocketID, expiresAt)
+	_, err = db.Exec(query, sessionID, userID, websocketID, expiresAt)
 
 	if err != nil {
 		return nil, err
@@ -71,5 +76,10 @@ func GetWebSocketsByUserID(db *sql.DB, userID int) (string, error) {
 
 func DeleteSession(db *sql.DB, sessionID string) error {
 	_, err := db.Exec(`DELETE FROM sessions WHERE id = ?`, sessionID)
+	return err
+}
+
+func DeleteSessionsByUserID(db *sql.DB, userID int) error {
+	_, err := db.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID)
 	return err
 }

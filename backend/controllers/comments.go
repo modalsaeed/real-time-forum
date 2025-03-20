@@ -54,19 +54,38 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 	})
 }
 
-func getPostComments(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int, queryParameters models.UrlParameters) {
+func getPostComments(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int, parameters models.UrlParameters) {
 	if r.Method != http.MethodGet {
 		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
-	comments, err := queries.GetFirstLevelComments(db, postID, queryParameters)
+	comments, err := queries.GetFirstLevelComments(db, postID, parameters)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get first level comments: "+err.Error())
 		return
 	}
 
-	utils.RespondWithSuccess(w, http.StatusOK, comments)
+	totalComments, err := queries.GetCommentsCount(db, postID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get comment count: "+err.Error())
+		return
+	}
+
+	totalPages := (totalComments + parameters.Limit - 1) / parameters.Limit
+
+	response := map[string]interface{}{
+		"comments": comments,
+		"pagination": map[string]interface{}{
+			"current_page":   parameters.Page,
+			"total_pages":    totalPages,
+			"total_items":    totalComments,
+			"items_per_page": parameters.Limit,
+			"reply_limit":    parameters.ReplyLimit,
+		},
+	}
+
+	utils.RespondWithSuccess(w, http.StatusOK, response)
 }
 
 func CommentsHandler(db *sql.DB) http.HandlerFunc {

@@ -66,3 +66,22 @@ func MessageValidator() *Validator {
 		AddRule("receiver_id", IsRequired()).
 		AddRule("sender_id", IsRequired())
 }
+
+func UpdateUserValidator() *Validator {
+	return NewValidator().
+		AddRule("username", IsRequired()).
+		AddRule("username", MinLength(3)).
+		AddRule("username", MaxLength(30)).
+		AddRule("username", MatchPattern("^[a-zA-Z0-9_]+$", "Username must contain only letters, numbers, and underscores")).
+		AddRule("email", IsRequired()).
+		AddRule("email", IsEmail).
+		AddRule("birthdate", IsRequired()).
+		AddRule("birthdate", MatchPattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "Invalid date format")). // YYYY-MM-DD
+		AddRule("gender", IsRequired()).
+		AddRule("first_name", IsRequired()).
+		AddRule("first_name", MinLength(2)).
+		AddRule("first_name", MaxLength(30)).
+		AddRule("last_name", IsRequired()).
+		AddRule("last_name", MinLength(2)).
+		AddRule("last_name", MaxLength(30))
+}
