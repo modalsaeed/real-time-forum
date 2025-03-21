@@ -109,6 +109,20 @@ func RunHub() {
 						delete(WebSocketHub.Clients, client.WebSocketID)
 					}
 				}
+			case "messages_read":
+				// Forward read notifications to the sender of the original messages
+				for _, client := range WebSocketHub.Clients {
+					if client.UserID == message.ReceiverID {
+						select {
+						case client.SendChan <- message:
+							// Message sent successfully
+						case <-time.After(100 * time.Millisecond):
+							// Sending timed out, close the client connection
+							close(client.SendChan)
+							delete(WebSocketHub.Clients, client.WebSocketID)
+						}
+					}
+				}
 			}
 
 			WebSocketHub.Mutex.RUnlock()
