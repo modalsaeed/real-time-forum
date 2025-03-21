@@ -398,7 +398,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        socket = new WebSocket(`ws://localhost:8080/ws?token=${token}`);
+        socket = new WebSocket(`ws://localhost:8080/api/chat`);
 
         socket.onopen = () => {
             console.log("WebSocket connection established");
