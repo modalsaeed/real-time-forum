@@ -70,6 +70,13 @@ func MarkMessageAsRead(db *sql.DB, messageID int) error {
 	return err
 }
 
+func MarkMessagesAsReadBySender(db *sql.DB, receiverID, senderID int) error {
+	query := `UPDATE private_messages SET is_read = TRUE 
+              WHERE receiver_id = ? AND sender_id = ? AND is_read = FALSE`
+	_, err := db.Exec(query, receiverID, senderID)
+	return err
+}
+
 func GetUnreadMessages(db *sql.DB, userID int) ([]*models.Message, error) {
 	var messages []*models.Message
 	query := `
