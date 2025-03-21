@@ -80,3 +80,37 @@ func DeleteUser(db *sql.DB, userID int) error {
 	_, err := db.Exec(query, userID)
 	return err
 }
+
+func GetAllUsers(db *sql.DB) ([]*models.User, error) {
+	query := `SELECT id, username, email, join_date FROM users`
+	rows, err := db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []*models.User
+	for rows.Next() {
+		user := &models.User{}
+		if err := rows.Scan(&user.ID, &user.Username, &user.Email, &user.JoinDate); err != nil {
+			return nil, err
+		}
+		users = append(users, user)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return users, nil
+}
+
+func UserExists(db *sql.DB, userID int) (bool, error) {
+	var exists bool
+	query := `SELECT EXISTS(SELECT 1 FROM users WHERE id = ?)`
+	err := db.QueryRow(query, userID).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}

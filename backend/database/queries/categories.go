@@ -65,3 +65,27 @@ func DeleteCategory(db *sql.DB, categoryID int) error {
 	_, err := db.Exec(query, categoryID)
 	return err
 }
+
+func GetCategoriesByIDs(db *sql.DB, categoryIDs []int) ([]*models.Category, error) {
+	var categories []*models.Category
+
+	for _, id := range categoryIDs {
+		category, err := GetCategoryByID(db, id)
+		if err != nil {
+			return nil, err
+		}
+		categories = append(categories, category)
+	}
+
+	return categories, nil
+}
+
+func CheckCategory(db *sql.DB, categoryID int) (bool, error) {
+	query := `SELECT EXISTS(SELECT 1 FROM categories WHERE id = ?)`
+	var exists bool
+	err := db.QueryRow(query, categoryID).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}

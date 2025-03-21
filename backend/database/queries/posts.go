@@ -3,6 +3,7 @@ package queries
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"real-time-forum/backend/database/models"
 	"strings"
 )
@@ -18,7 +19,17 @@ func CreatePost(db *sql.DB, post models.Post) error {
 	if err != nil {
 		return err
 	}
-	err = AssignCategoriesToPost(db, int(postID), post.Categories)
+
+	for _, categoryID := range post.CategoriesIDs {
+		exists, err := CheckCategory(db, categoryID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return fmt.Errorf("Category with id %d does not exist", categoryID)
+		}
+	}
+	err = AssignCategoriesToPost(db, int(postID), post.CategoriesIDs)
 	if err != nil {
 		return err
 	}
@@ -117,7 +128,12 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 		return nil, err
 	}
 
-	post.Categories, err = GetPostCategories(db, post.ID)
+	post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -196,11 +212,19 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 		post := &models.Post{}
 		err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
 		if err != nil {
+			log.Printf("Error scanning post: %v", err)
 			return nil, err
 		}
 
-		post.Categories, err = GetPostCategories(db, post.ID)
+		post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
 		if err != nil {
+			log.Printf("Error getting post categoriesIDs: %v", err)
+			return nil, err
+		}
+
+		post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
+		if err != nil {
+			log.Printf("Error getting post categories: %v", err)
 			return nil, err
 		}
 
@@ -225,7 +249,7 @@ func AssignCategoriesToPost(db *sql.DB, postID int, categoryIDs []int) error {
 	return nil
 }
 
-func GetPostCategories(db *sql.DB, postID int) ([]int, error) {
+func GetPostCategoriesIDs(db *sql.DB, postID int) ([]int, error) {
 	var categoryIDs []int
 
 	query := `SELECT category_id FROM post_categories WHERE post_id = ?`

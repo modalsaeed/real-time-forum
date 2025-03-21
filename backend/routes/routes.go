@@ -93,6 +93,18 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		}),
 	))
 
+	apiMux.Handle("/messages", middleware.AuthMiddleware(db, http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			controllers.GetMessageHistory(w, r, db)
+		}),
+	))
+
+	apiMux.Handle("/messages/read", middleware.AuthMiddleware(db, http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			controllers.MarkMessagesAsRead(w, r, db)
+		}),
+	))
+
 	apiMux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		utils.RespondWithError(w, http.StatusNotFound, "API endpoint not found")
 	}))
