@@ -98,7 +98,7 @@ func handleMessages(client *models.Client, db *sql.DB) {
 			break
 		}
 
-		if msg.SenderID != client.UserID {
+		if msg.SenderID != client.UserID && msg.SenderID != 0 {
 			log.Printf("Attempted message spoofing: Client UserID=%d tried to send as UserID=%d",
 				client.UserID, msg.SenderID)
 
