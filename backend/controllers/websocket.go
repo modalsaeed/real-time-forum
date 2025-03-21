@@ -194,6 +194,11 @@ func writeMessages(client *models.Client, db *sql.DB) {
 }
 
 func GetMessageHistory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	if r.Method != http.MethodGet {
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
 	userID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusUnauthorized, "Authentication required")
