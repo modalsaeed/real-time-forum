@@ -79,3 +79,13 @@ func GetCategoriesByIDs(db *sql.DB, categoryIDs []int) ([]*models.Category, erro
 
 	return categories, nil
 }
+
+func CheckCategory(db *sql.DB, categoryID int) (bool, error) {
+	query := `SELECT EXISTS(SELECT 1 FROM categories WHERE id = ?)`
+	var exists bool
+	err := db.QueryRow(query, categoryID).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}

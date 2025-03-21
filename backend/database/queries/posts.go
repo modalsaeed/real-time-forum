@@ -3,6 +3,7 @@ package queries
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"real-time-forum/backend/database/models"
 	"strings"
 )
@@ -17,6 +18,16 @@ func CreatePost(db *sql.DB, post models.Post) error {
 	postID, err := result.LastInsertId()
 	if err != nil {
 		return err
+	}
+
+	for _, categoryID := range post.CategoriesIDs {
+		exists, err := CheckCategory(db, categoryID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return fmt.Errorf("Category with id %d does not exist", categoryID)
+		}
 	}
 	err = AssignCategoriesToPost(db, int(postID), post.CategoriesIDs)
 	if err != nil {
@@ -201,16 +212,19 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 		post := &models.Post{}
 		err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
 		if err != nil {
+			log.Printf("Error scanning post: %v", err)
 			return nil, err
 		}
 
 		post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
 		if err != nil {
+			log.Printf("Error getting post categoriesIDs: %v", err)
 			return nil, err
 		}
 
 		post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
 		if err != nil {
+			log.Printf("Error getting post categories: %v", err)
 			return nil, err
 		}
 
