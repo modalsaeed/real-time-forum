@@ -9,6 +9,7 @@ import (
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -155,6 +156,25 @@ func handleMessages(client *models.Client, db *sql.DB) {
 
 			client.SendChan <- userListMsg
 
+		case "enter_chat":
+			var chatRequest struct {
+				OtherUserID int `json:"other_user_id"`
+			}
+
+			if err := json.Unmarshal([]byte(msg.Content), &chatRequest); err != nil {
+				continue
+			}
+
+			// Notify that the user has entered a chat - this can trigger UI updates
+			// but the actual message loading will happen via HTTP
+			enterChatNotification := models.Message{
+				Type:       "chat_entered",
+				SenderID:   client.UserID,
+				ReceiverID: chatRequest.OtherUserID,
+				CreatedAt:  time.Now(),
+			}
+
+			utils.WebSocketHub.Broadcast <- enterChatNotification
 		}
 	}
 }
@@ -171,4 +191,100 @@ func writeMessages(client *models.Client, db *sql.DB) {
 		}
 	}
 	client.Conn.Close()
+}
+
+func GetMessageHistory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+
+	otherUserIDStr := r.URL.Query().Get("otherUserId")
+	pageStr := r.URL.Query().Get("page")
+
+	otherUserID, err := strconv.Atoi(otherUserIDStr)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid user ID")
+		return
+	}
+
+	page := 1 // Default to page 1
+	if pageStr != "" {
+		page, err = strconv.Atoi(pageStr)
+		if err != nil || page < 1 {
+			page = 1
+		}
+	}
+
+	userExists, err := queries.UserExists(db, otherUserID)
+	if err != nil || !userExists {
+		utils.RespondWithError(w, http.StatusBadRequest, "User not found")
+		return
+	}
+
+	messages, err := queries.GetMessages(db, userID, otherUserID, 10, page)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to retrieve messages: "+err.Error())
+		return
+	}
+
+	for _, message := range messages {
+		if message.ReceiverID == userID && !message.IsRead {
+			go queries.MarkMessageAsRead(db, message.ID)
+			// Update IsRead status for the response
+			message.IsRead = true
+		}
+	}
+
+	go sendReadNotification(userID, otherUserID)
+
+	utils.RespondWithJSON(w, http.StatusOK, messages)
+}
+
+func sendReadNotification(readerID, senderID int) {
+	readNotification := models.Message{
+		Type:       "messages_read",
+		SenderID:   readerID, // Who read the message
+		ReceiverID: senderID, // Who sent the original messages
+		Content:    "",
+		CreatedAt:  time.Now(),
+	}
+
+	utils.WebSocketHub.Broadcast <- readNotification
+}
+
+func MarkMessagesAsRead(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	// Only allow POST requests
+	if r.Method != http.MethodPost {
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+
+	// Verify user is authenticated
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
+
+	// Get the sender whose messages should be marked as read
+	senderIDStr := r.URL.Query().Get("senderId")
+	senderID, err := strconv.Atoi(senderIDStr)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid sender ID")
+		return
+	}
+
+	// Mark all unread messages from this sender as read
+	err = queries.MarkMessagesAsReadBySender(db, userID, senderID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to mark messages as read: "+err.Error())
+		return
+	}
+
+	// Send notification via WebSocket
+	go sendReadNotification(userID, senderID)
+
+	utils.RespondWithJSON(w, http.StatusOK, map[string]string{"status": "success"})
 }
