@@ -118,9 +118,35 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div id="profile-page">
                         <h2>Profile</h2>
                         <div id="user-profile">
-                            <!-- User profile info goes here -->
+                            <img src="" alt="Profile Image" id="profile-image">
+                            <p><strong>Username:</strong> <span id="profile-username"></span></p>
+                            <p><strong>Email:</strong> <span id="profile-email"></span></p>
+                            <p><strong>Birthdate:</strong> <span id="profile-birthdate"></span></p>
+                            <p><strong>Gender:</strong> <span id="profile-gender"></span></p>
+                            <p><strong>First Name:</strong> <span id="profile-first-name"></span></p>
+                            <p><strong>Last Name:</strong> <span id="profile-last-name"></span></p>
+                            <p><strong>Join Date:</strong> <span id="profile-join-date"></span></p>
                         </div>
                         <button onclick="logout()">Logout</button>
+                    </div>
+                `;
+                break;
+
+            case "create-post":
+                content = `
+                    <div id="create-post-page">
+                        <h2>Create New Post</h2>
+                        <form id="create-post-form">
+                            <input type="text" id="post-title" name="title" placeholder="Title" required>
+                            <textarea id="post-content" name="content" placeholder="Content" required></textarea>
+                            <div id="categories-container">
+                                <label for="post-categories">Categories:</label>
+                                <select id="post-categories" name="categories" multiple required>
+                                    <!-- Categories will be dynamically inserted here -->
+                                </select>
+                            </div>
+                            <button type="submit">Create Post</button>
+                        </form>
                     </div>
                 `;
                 break;
@@ -150,6 +176,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (page === "feed") {
             fetchPosts();
+        } else if (page === "create-post") {
+            fetchCategories();
         }
     }
 
@@ -158,6 +186,8 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("login-form").addEventListener("submit", loginUser);
         } else if (page === "register") {
             document.getElementById("register-form").addEventListener("submit", registerUser);
+        } else if (page === "create-post") {
+            document.getElementById("create-post-form").addEventListener("submit", createPost);
         }
     }
 
@@ -194,7 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ identifier, password })
             });
-            
+
             if (!response.ok) {
                 const errorData = await response.json();
                 console.log("Error details:", errorData);
@@ -259,6 +289,97 @@ document.addEventListener("DOMContentLoaded", () => {
             navigateTo("login");
         } catch (error) {
             console.error("Logout error:", error);
+        }
+    }
+
+    function renderProfilePage(user) {
+        return `
+            <div id="profile-page">
+                <h1>Profile</h1>
+                <img src="${user.image_path}" alt="Profile Image">
+                <p><strong>Username:</strong> <span id="profile-username">${user.username}</span></p>
+                <p><strong>Email:</strong> <span id="profile-email">${user.email}</span></p>
+                <p><strong>Birthdate:</strong> <span id="profile-birthdate">${user.birthdate}</span></p>
+                <p><strong>Gender:</strong> <span id="profile-gender">${user.gender}</span></p>
+                <p><strong>First Name:</strong> <span id="profile-first-name">${user.first_name}</span></p>
+                <p><strong>Last Name:</strong> <span id="profile-last-name">${user.last_name}</span></p>
+                <p><strong>Join Date:</strong> <span id="profile-join-date">${user.join_date}</span></p>
+            </div>
+        `;
+    }
+
+    async function fetchCategories() {
+        const token = sessionStorage.getItem("token");
+        try {
+            const response = await fetch(`${API_BASE_URL}categories`, {
+                method: "GET",
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+
+            if (!response.ok) {
+                throw new Error("Failed to fetch categories");
+            }
+
+            const categories = await response.json();
+            console.log("Fetched categories:", categories); // Log the fetched categories
+
+            // Ensure categories is an array
+            if (!Array.isArray(categories)) {
+                throw new Error("Categories response is not an array");
+            }
+
+            displayCategories(categories);
+        } catch (error) {
+            console.error("Fetch categories error:", error);
+        }
+    }
+
+    function displayCategories(categories) {
+        const categoriesSelect = document.getElementById("post-categories");
+        categoriesSelect.innerHTML = categories.map(category => `
+            <option value="${category.id}">${category.name}</option>
+        `).join('');
+    }
+
+    async function createPost(event) {
+        event.preventDefault();
+        const token = sessionStorage.getItem("token");
+        if (!token) {
+            alert("You need to be logged in to create a post.");
+            navigateTo("login");
+            return;
+        }
+
+        const title = document.getElementById("post-title").value;
+        const content = document.getElementById("post-content").value;
+        const categoriesSelect = document.getElementById("post-categories");
+        const categories = Array.from(categoriesSelect.selectedOptions).map(option => option.value);
+
+        try {
+            const response = await fetch(`${API_BASE_URL}posts`, {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ title, content, categories })
+            });
+
+            if (response.status === 401) {
+                alert("Session expired. Please log in again.");
+                navigateTo("login");
+                return;
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error("Error details:", errorData);
+                throw new Error("Failed to create post");
+            }
+
+            navigateTo("feed");
+        } catch (error) {
+            console.error("Create post error:", error);
         }
     }
 
