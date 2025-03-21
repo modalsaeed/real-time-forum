@@ -13,7 +13,7 @@ function initializeChat() {
     socket.onopen = () => {
         console.log("WebSocket connection established");
         // Send a message to get the list of online users
-        socket.send(JSON.stringify({ type: "get_online_users" }));
+        socket.send(JSON.stringify({ type: "user_list_request", sender_id: getUserId() }));
     };
 
     socket.onmessage = (event) => {
@@ -30,19 +30,40 @@ function initializeChat() {
     };
 }
 
+function getUserId() {
+    // Implement logic to get the current user's ID
+    // This is a placeholder function, replace it with your actual implementation
+    return sessionStorage.getItem("user_id");
+}
+
 function handleMessage(message) {
     switch (message.type) {
-        case "online_users":
-            displayOnlineUsers(message.users);
+        case "user_list_response":
+            displayOnlineUsers(JSON.parse(message.content));
             break;
         case "chat":
             displayMessage(message);
             break;
-        case "user_online":
-            addUserToOnlineList(message.user);
+        case "status_update":
+            handleStatusUpdate(message);
             break;
-        case "user_offline":
-            removeUserFromOnlineList(message.user);
+        case "typing_start":
+            showTypingIndicator(message.sender_id);
+            break;
+        case "typing_end":
+            hideTypingIndicator(message.sender_id);
+            break;
+        case "messages_read":
+            markMessagesAsRead(message.sender_id, message.receiver_id);
+            break;
+        case "chat_entered":
+            notifyChatEntered(message.sender_id, message.receiver_id);
+            break;
+        case "unread_count":
+            updateUnreadCount(message.receiver_id, parseInt(message.content));
+            break;
+        case "error":
+            displayError(message.content);
             break;
         default:
             console.warn("Unknown message type:", message.type);
@@ -108,4 +129,39 @@ function displayMessage(message, isOwnMessage = false) {
     messageElement.textContent = message.content;
     messagesContainer.appendChild(messageElement);
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+function handleStatusUpdate(message) {
+    if (message.content === "online") {
+        addUserToOnlineList({ id: message.sender_id });
+    } else if (message.content === "offline") {
+        removeUserFromOnlineList({ id: message.sender_id });
+    }
+}
+
+function showTypingIndicator(userId) {
+    const typingIndicator = document.getElementById("typing-indicator");
+    typingIndicator.textContent = `User ${userId} is typing...`;
+    typingIndicator.style.display = "block";
+}
+
+function hideTypingIndicator(userId) {
+    const typingIndicator = document.getElementById("typing-indicator");
+    typingIndicator.style.display = "none";
+}
+
+function markMessagesAsRead(senderId, receiverId) {
+    // Implement logic to mark messages as read
+}
+
+function notifyChatEntered(senderId, receiverId) {
+    // Implement logic to notify that a chat has been entered
+}
+
+function updateUnreadCount(receiverId, count) {
+    // Implement logic to update unread message count
+}
+
+function displayError(errorMessage) {
+    console.error("Error:", errorMessage);
 }
