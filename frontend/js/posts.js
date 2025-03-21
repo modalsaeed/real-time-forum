@@ -1,14 +1,16 @@
+// Debounce utility function
+   function debounce(func, wait) {
+    let timeout;
+    return function(...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+    };
+}
+
+
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://localhost:8080/api/";
 
-    // Debounce utility function
-    function debounce(func, wait) {
-        let timeout;
-        return function(...args) {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => func.apply(this, args), wait);
-        };
-    }
 
     async function fetchPosts(query = "") {
         const token = sessionStorage.getItem("token");
@@ -271,10 +273,12 @@ document.addEventListener("DOMContentLoaded", () => {
     function searchPosts() {
         const query = document.getElementById("search-bar").value;
         fetchPosts(query);
+        console.log("Searching")
     }
 
     // Wrap the searchPosts function with debounce
-    const debouncedSearchPosts = debounce(searchPosts, 300);
+    const debouncedSearchPosts = debounce(searchPosts, 1000);
+    window.debouncedSearchPosts= debouncedSearchPosts
 
     function filterByCategory() {
         const categoryId = document.getElementById("category-dropdown").value;
