@@ -182,8 +182,6 @@ document.addEventListener("DOMContentLoaded", () => {
             fetchPosts();
         } else if (page === "create-post") {
             fetchCategories();
-        } else if (page === "chat") {
-            initializeChat();
         }
     }
 
@@ -453,7 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const msg = {
                 receiver_id: userId,
                 content: message,
-                type: "text"
+                type: "chat"
             };
             socket.send(JSON.stringify(msg));
             messageInput.value = "";
@@ -461,18 +459,51 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function displayMessage(message, isOwnMessage = false) {
-        const messagesContainer = document.getElementById("messages-container");
-        const messageElement = document.createElement("div");
-        messageElement.classList.add("chat-message");
-        if (isOwnMessage) {
-            messageElement.classList.add("own-message");
-        }
-        messageElement.textContent = message.content;
-        messagesContainer.appendChild(messageElement);
-        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    function debouncedSearchPosts() {
+        // Implement debounced search posts functionality
     }
 
+    function fetchPosts() {
+        // Implement fetch posts functionality
+    }
+
+    function fetchComments() {
+        // Implement fetch comments functionality
+    }
+
+    function editPost() {
+        // Implement edit post functionality
+    }
+
+    function deletePost() {
+        // Implement delete post functionality
+    }
+
+    function createCategory() {
+        // Implement create category functionality
+    }
+
+    function editCategory() {
+        // Implement edit category functionality
+    }
+
+    function deleteCategory() {
+        // Implement delete category functionality
+    }
+
+    function fetchPostsByCategory() {
+        // Implement fetch posts by category functionality
+    }
+
+    function searchPosts() {
+        // Implement search posts functionality
+    }
+
+    function filterByCategory() {
+        // Implement filter by category functionality
+    }
+
+    window.sendMessage = sendMessage;
     window.navigateTo = (page) => {
         history.pushState({ page }, "", `#${page}`);
         loadPage(page);
@@ -498,4 +529,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.logout = logout;
     window.startChat = startChat;
+    window.sendMessage = sendMessage;
+    window.debouncedSearchPosts = debouncedSearchPosts;
+    window.fetchPosts = fetchPosts;
+    window.fetchComments = fetchComments;
+    window.createPost = createPost;
+    window.editPost = editPost;
+    window.deletePost = deletePost;
+    window.fetchCategories = fetchCategories;
+    window.createCategory = createCategory;
+    window.editCategory = editCategory;
+    window.deleteCategory = deleteCategory;
+    window.fetchPostsByCategory = fetchPostsByCategory;
+    window.searchPosts = searchPosts;
+    window.filterByCategory = filterByCategory;
 });

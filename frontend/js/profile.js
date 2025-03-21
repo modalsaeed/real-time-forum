@@ -1,10 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
     async function fetchUserProfile() {
-        const token = localStorage.getItem("token");
+        const token = sessionStorage.getItem("token");
         if (!token) return navigateTo("login");
         
         try {
-            const response = await fetch("/users/me", {
+            const response = await fetch(`${API_BASE_URL}users/me`, {
                 method: "GET",
                 headers: { "Authorization": `Bearer ${token}` }
             });

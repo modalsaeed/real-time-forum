@@ -1,5 +1,5 @@
 // Debounce utility function
-   function debounce(func, wait) {
+function debounce(func, wait) {
     let timeout;
     return function(...args) {
         clearTimeout(timeout);
@@ -7,10 +7,8 @@
     };
 }
 
-
 document.addEventListener("DOMContentLoaded", () => {
     const API_BASE_URL = "http://localhost:8080/api/";
-
 
     async function fetchPosts(query = "") {
         const token = sessionStorage.getItem("token");
@@ -21,15 +19,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Authorization": `Bearer ${token}` }
             });
 
-            console.log("API call response:", response); // Log the response
-
             if (!response.ok) {
                 throw new Error("Failed to fetch posts");
             }
 
             const result = await response.json();
-            const posts = result.data; // Access the data property
-            console.log("Fetched posts:", posts); // Log the fetched posts
+            const posts = result.data;
             displayPosts(posts);
         } catch (error) {
             console.error("Fetch posts error:", error);
@@ -38,37 +33,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function displayPosts(posts) {
         const postsContainer = document.getElementById("posts-container");
-        postsContainer.innerHTML = ""; // Clear existing posts
+        postsContainer.innerHTML = "";
 
-        if (!Array.isArray(posts)) {
+        posts.forEach(post => {
             const postElement = document.createElement("div");
-                postElement.className = "post";
-                postElement.innerHTML = `
-                    <h3>${posts.title}</h3>
-                    <p>${posts.content}</p>
-                    <p><strong>Author:</strong> ${posts.user_id}</p>
-                    <p><strong>Created At:</strong> ${new Date(posts.created_at).toLocaleString()}</p>
-                    <button onclick="fetchComments(${posts.id})">View Comments</button>
-                    <div id="comments-container-${posts.id}" class="comments-container"></div>
-                `;
-                postsContainer.appendChild(postElement);
-            return;
-        } else {
-            posts.forEach(post => {
-                const postElement = document.createElement("div");
-                postElement.className = "post";
-                postElement.innerHTML = `
-                    <h3>${post.title}</h3>
-                    <p>${post.content}</p>
-                    <p><strong>Author:</strong> ${post.user_id}</p>
-                    <p><strong>Created At:</strong> ${new Date(post.created_at).toLocaleString()}</p>
-                    <button onclick="fetchComments(${post.id})">View Comments</button>
-                    <div id="comments-container-${post.id}" class="comments-container"></div>
-                `;
-                postsContainer.appendChild(postElement);
-            });
-        }
-        
+            postElement.className = "post";
+            postElement.innerHTML = `
+                <h3>${post.title}</h3>
+                <p>${post.content}</p>
+                <p><strong>Author:</strong> ${post.user_id}</p>
+                <p><strong>Created At:</strong> ${new Date(post.created_at).toLocaleString()}</p>
+                <button onclick="fetchComments(${post.id})">View Comments</button>
+                <div id="comments-container-${post.id}" class="comments-container"></div>
+            `;
+            postsContainer.appendChild(postElement);
+        });
     }
 
     async function fetchComments(postId) {
@@ -106,8 +85,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    async function createPost(title, content) {
+    async function createPost(event) {
+        event.preventDefault();
         const token = sessionStorage.getItem("token");
+        if (!token) {
+            alert("You need to be logged in to create a post.");
+            navigateTo("login");
+            return;
+        }
+
+        const title = document.getElementById("post-title").value;
+        const content = document.getElementById("post-content").value;
+        const categoriesSelect = document.getElementById("post-categories");
+        const categories = Array.from(categoriesSelect.selectedOptions).map(option => option.value);
+
         try {
             const response = await fetch(`${API_BASE_URL}posts`, {
                 method: "POST",
@@ -115,14 +106,22 @@ document.addEventListener("DOMContentLoaded", () => {
                     "Authorization": `Bearer ${token}`,
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({ title, content })
+                body: JSON.stringify({ title, content, categories })
             });
 
+            if (response.status === 401) {
+                alert("Session expired. Please log in again.");
+                navigateTo("login");
+                return;
+            }
+
             if (!response.ok) {
+                const errorData = await response.json();
+                console.error("Error details:", errorData);
                 throw new Error("Failed to create post");
             }
 
-            fetchPosts();
+            navigateTo("feed");
         } catch (error) {
             console.error("Create post error:", error);
         }
@@ -181,10 +180,17 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const categories = await response.json();
-            console.log("Fetched categories:", categories);
+            displayCategories(categories);
         } catch (error) {
             console.error("Fetch categories error:", error);
         }
+    }
+
+    function displayCategories(categories) {
+        const categoriesSelect = document.getElementById("post-categories");
+        categoriesSelect.innerHTML = categories.map(category => `
+            <option value="${category.id}">${category.name}</option>
+        `).join('');
     }
 
     async function createCategory(name) {
@@ -273,12 +279,11 @@ document.addEventListener("DOMContentLoaded", () => {
     function searchPosts() {
         const query = document.getElementById("search-bar").value;
         fetchPosts(query);
-        console.log("Searching")
     }
 
     // Wrap the searchPosts function with debounce
     const debouncedSearchPosts = debounce(searchPosts, 1000);
-    window.debouncedSearchPosts= debouncedSearchPosts
+    window.debouncedSearchPosts = debouncedSearchPosts;
 
     function filterByCategory() {
         const categoryId = document.getElementById("category-dropdown").value;
