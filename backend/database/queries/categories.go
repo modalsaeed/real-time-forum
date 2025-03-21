@@ -68,23 +68,13 @@ func DeleteCategory(db *sql.DB, categoryID int) error {
 
 func GetCategoriesByIDs(db *sql.DB, categoryIDs []int) ([]*models.Category, error) {
 	var categories []*models.Category
-	query := `SELECT id, name, image_path, description FROM categories WHERE id IN (?)`
-	rows, err := db.Query(query, categoryIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 
-	for rows.Next() {
-		category := &models.Category{}
-		if err := rows.Scan(&category.ID, &category.Name, &category.ImagePath, &category.Description); err != nil {
+	for _, id := range categoryIDs {
+		category, err := GetCategoryByID(db, id)
+		if err != nil {
 			return nil, err
 		}
 		categories = append(categories, category)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 
 	return categories, nil
