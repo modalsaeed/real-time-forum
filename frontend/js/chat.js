@@ -1,4 +1,5 @@
 let socket = null;
+let userListTimeout = null;
 
 function initializeChat() {
     const token = sessionStorage.getItem("token");
@@ -12,8 +13,7 @@ function initializeChat() {
 
     socket.onopen = () => {
         console.log("WebSocket connection established");
-        // Send a message to get the list of online users
-        socket.send(JSON.stringify({ type: "user_list_request", sender_id: getUserId() }));
+        sendUserListRequest();
     };
 
     socket.onmessage = (event) => {
@@ -30,15 +30,24 @@ function initializeChat() {
     };
 }
 
+function sendUserListRequest() {
+    const senderId = getUserId();
+    socket.send(JSON.stringify({ type: "user_list_request", sender_id: senderId }));
+    userListTimeout = setTimeout(() => {
+        console.log("Resending user_list_request due to timeout");
+        sendUserListRequest();
+    }, 200);
+}
+
 function getUserId() {
-    // Implement logic to get the current user's ID
-    // This is a placeholder function, replace it with your actual implementation
     return sessionStorage.getItem("user_id");
 }
 
 function handleMessage(message) {
     switch (message.type) {
         case "user_list_response":
+            console.log("Received user_list_response:", message);
+            clearTimeout(userListTimeout);
             displayOnlineUsers(JSON.parse(message.content));
             break;
         case "chat":

@@ -9,6 +9,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let socket = null;
 
+    function toggleChatContainer(page) {
+        const chatContainer = document.getElementById("chat-container");
+        if (page === "login" || page === "register") {
+            chatContainer.style.display = "none";
+        } else {
+            chatContainer.style.display = "block";
+        }
+    }
+
     function loadPage(page) {
         const token = sessionStorage.getItem("token");
         if (!token && page !== "login" && page !== "register") {
@@ -177,6 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
         app.innerHTML = content;
         attachPageEvents(page);
         toggleNavMenu(page);
+        toggleChatContainer(page);
 
         if (page === "feed") {
             fetchPosts();
@@ -400,11 +410,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         socket.onopen = () => {
             console.log("WebSocket connection established");
+            socket.send(JSON.stringify({ type: "user_list_request", sender_id: getUserId() }));
         };
 
         socket.onmessage = (event) => {
             const message = JSON.parse(event.data);
-            displayMessage(message);
+            handleMessage(message);
         };
 
         socket.onclose = () => {
@@ -414,8 +425,36 @@ document.addEventListener("DOMContentLoaded", () => {
         socket.onerror = (error) => {
             console.error("WebSocket error:", error);
         };
+    }
 
-        fetchOnlineUsers();
+    function handleMessage(message) {
+        switch (message.type) {
+            case "user_list_response":
+                displayOnlineUsers(JSON.parse(message.content));
+                break;
+            case "chat":
+                displayMessage(message);
+                break;
+        }
+    }
+
+    function displayOnlineUsers(users) {
+        const onlineUsersList = document.getElementById("online-users");
+        onlineUsersList.innerHTML = users.map(user => `
+            <li onclick="startChat('${user.id}')">${user.username}</li>
+        `).join('');
+    }
+
+    function displayMessage(message, isOwnMessage = false) {
+        const messagesContainer = document.getElementById("messages-container");
+        const messageElement = document.createElement("div");
+        messageElement.classList.add("chat-message");
+        if (isOwnMessage) {
+            messageElement.classList.add("own-message");
+        }
+        messageElement.textContent = message.content;
+        messagesContainer.appendChild(messageElement);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
 
     function fetchOnlineUsers() {

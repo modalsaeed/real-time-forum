@@ -133,7 +133,7 @@ h2 {
 }
 
 #chat-window {
-    flex: 1;
+    flex: 2;
     display: flex;
     flex-direction: column;
     border: 1px solid #e2e2e2;
@@ -179,6 +179,7 @@ h2 {
     border: 1px solid #ccc;
     border-radius: 4px;
     font-size: 16px;
+    width: calc(100% - 60px);
 }
 
 #send-message-button {
@@ -195,6 +196,10 @@ h2 {
 
 #send-message-button:hover {
     background-color: #005fa3;
+}
+
+#chat-window button {
+    width: 50px;
 }
 
 /* Profile Section */
@@ -335,4 +340,22 @@ h2 {
     #app {
         padding: 15px;
     }
+}
+
+#chat-container {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: 300px;
+    height: 400px;
+    border: 1px solid #ccc;
+    background-color: #fff;
+    display: flex;
+    flex-direction: column;
+}
+
+#online-users {
+    flex: 1;
+    overflow-y: auto;
+    border-bottom: 1px solid #ccc;
 }
