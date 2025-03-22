@@ -149,3 +149,26 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		"message": "Logged out Successfully",
 	})
 }
+
+func GetCurrentSessionData(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	if r.Method != http.MethodGet {
+		utils.RespondWithError(w, http.StatusMethodNotAllowed, "Invalid http method")
+		return
+	}
+
+	sessionID, err := middleware.GetSessionIDFromCookie(r)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session: "+err.Error())
+		return
+	}
+
+	session, err := queries.ValidateSession(db, sessionID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get session: "+err.Error())
+		return
+	}
+
+	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
+		"session": session,
+	})
+}
