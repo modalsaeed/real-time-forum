@@ -122,6 +122,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Logged in Successfully",
+		"token":   session.ID,
 	})
 }
 
@@ -136,6 +137,14 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		utils.RespondWithError(w, http.StatusUnauthorized, "Invalid session: "+err.Error())
 		return
 	}
+
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user ID from cookie: "+err.Error())
+		return
+	}
+
+	utils.UnregisterClientByUserID(userID)
 
 	err = queries.DeleteSession(db, sessionID)
 	if err != nil {

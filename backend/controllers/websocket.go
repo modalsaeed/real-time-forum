@@ -56,16 +56,20 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.WebSocketHub.Register <- client
 
-	// Add this to WebSocketHandler after registering the client
-	log.Printf("Client connected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
-	utils.WebSocketHub.Mutex.RLock()
-	log.Printf("Current connected clients: %d", len(utils.WebSocketHub.Clients))
-	utils.WebSocketHub.Mutex.RUnlock()
+
+
 
 	go func() {
 		// Wait a short time to ensure client is registered
 		time.Sleep(100 * time.Millisecond)
 
+
+		// Add this to WebSocketHandler after registering the client
+		log.Printf("Client connected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
+		utils.WebSocketHub.Mutex.RLock()
+		log.Printf("Current connected clients: %d", len(utils.WebSocketHub.Clients))
+		utils.WebSocketHub.Mutex.RUnlock()
+		
 		userStatusList, err := utils.GetOnlineUsers(db)
 		if err == nil {
 			userListData, err := json.Marshal(userStatusList)
