@@ -77,8 +77,10 @@ function toggleLoginNavItem() {
     if (token) {
         loginNavItem.style.display = "none";
         registerNavItem.style.display = "none";
+        initializeChat(); // Initialize WebSocket connection after login
     } else {
         loginNavItem.style.display = "block";
         registerNavItem.style.display = "block";
     }
+    toggleChatContainer(location.hash.substring(1) || "login");
 }
