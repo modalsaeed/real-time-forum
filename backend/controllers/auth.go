@@ -122,6 +122,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
 		"message": "Logged in Successfully",
+		"token":   session.ID,
 	})
 }
 
