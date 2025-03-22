@@ -56,6 +56,8 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.WebSocketHub.Register <- client
 
+	time.Sleep(100 * time.Millisecond)
+	
 	// Add this to WebSocketHandler after registering the client
 	log.Printf("Client connected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
 	utils.WebSocketHub.Mutex.RLock()
