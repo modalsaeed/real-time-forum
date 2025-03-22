@@ -138,6 +138,14 @@ func LogoutUser(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user ID from cookie: "+err.Error())
+		return
+	}
+
+	utils.UnregisterClientByUserID(userID)
+
 	err = queries.DeleteSession(db, sessionID)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to log out: "+err.Error())
