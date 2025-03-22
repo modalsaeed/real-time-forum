@@ -49,6 +49,7 @@ func RunHub() {
 
 				delete(WebSocketHub.Clients, client.WebSocketID)
 				close(client.SendChan)
+				client.Conn.Close()
 				log.Printf("Client disconnected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
 				log.Printf("Current connected clients: %d", len(WebSocketHub.Clients))
 
@@ -158,4 +159,15 @@ func GetOnlineUsers(db *sql.DB) ([]models.UserStatus, error) {
 	}
 
 	return userStatusList, nil
+}
+
+func UnregisterClientByUserID(userID int) {
+	WebSocketHub.Mutex.Lock()
+	for _, client := range WebSocketHub.Clients {
+		if client.UserID == userID {
+			WebSocketHub.Unregister <- client
+			client.Conn.Close()
+		}
+	}
+	WebSocketHub.Mutex.Unlock()
 }
