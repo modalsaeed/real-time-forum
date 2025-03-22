@@ -3,6 +3,8 @@ package routes
 import (
 	"database/sql"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"real-time-forum/backend/controllers"
 	"real-time-forum/backend/middleware"
@@ -105,14 +107,32 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		}),
 	))
 
+	apiMux.Handle("/session", middleware.AuthMiddleware(db, http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			controllers.GetCurrentSessionData(w, r, db)
+		}),
+	))
+
 	apiMux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		utils.RespondWithError(w, http.StatusNotFound, "API endpoint not found")
 	}))
 
 	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
 
-	fs := http.FileServer(http.Dir("./frontend"))
-	mux.Handle("/", fs)
+    mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        serveMultipleDirectories(w, r, []string{"./frontend", "./static"})
+    }))
 
 	return mux
+}
+
+func serveMultipleDirectories(w http.ResponseWriter, r *http.Request, dirs []string) {
+    for _, dir := range dirs {
+        filePath := filepath.Join(dir, r.URL.Path)
+        if _, err := os.Stat(filePath); err == nil {
+            http.ServeFile(w, r, filePath)
+            return
+        }
+    }
+	http.NotFound(w, r)
 }
