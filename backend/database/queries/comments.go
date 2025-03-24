@@ -213,7 +213,7 @@ func GetCommentsCount(db *sql.DB, postID int) (int, error) {
 	query := `
         SELECT COUNT(*)
         FROM comments
-        WHERE post_id = ? AND parent_id IS NULL
+        WHERE post_id = ? AND parent_comment_id IS NULL
     `
 
 	err := db.QueryRow(query, postID).Scan(&totalComments)
