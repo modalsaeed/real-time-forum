@@ -1,24 +1,24 @@
 // navigation.js
 
-// Declare routes at the top so they are available for loadPage() calls.
+// Ensure the view functions are available from the global scope
 const routes = {
-    login: loadLoginPage,    // Defined in auth.js (make sure auth.js exposes these functions)
-    register: loadRegisterPage,
-    feed: loadFeedPage,      // Defined in posts.js
-    chat: loadChatPage,      // Defined in chat.js
-    profile: loadProfilePage // (Assume a profile view; implement accordingly)
+    login: window.loadLoginPage,
+    register: window.loadRegisterPage,
+    feed: window.loadFeedPage,
+    chat: window.loadChatPage,
+    // If a profile view is not implemented, you can default to feed:
+    profile: window.loadProfilePage || window.loadFeedPage
   };
   
   function loadPage(page) {
     const mainContent = document.getElementById('main-content');
-    mainContent.innerHTML = ''; // Clear the content area
+    mainContent.innerHTML = ''; // Clear current content
   
-    // Use the corresponding route function; default to login if not found.
-    const viewFunction = routes[page] || loadLoginPage;
+    // Look up the view function by page key (default to login if not found)
+    const viewFunction = routes[page] || window.loadLoginPage;
     viewFunction();
   }
   
-  // Update the navigation bar based on authentication status.
   function updateNavbar(isAuthenticated) {
     const navbar = document.getElementById('navbar');
     if (isAuthenticated) {
