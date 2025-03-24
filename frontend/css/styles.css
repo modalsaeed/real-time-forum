@@ -39,4 +39,159 @@ body {
     padding: 0.5rem;
     font-size: 1rem;
   }
-  
+
+.create-post-btn {
+    background-color: #4CAF50;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-bottom: 20px;
+}
+
+.create-post-btn:hover {
+    background-color: #45a049;
+}
+
+#post-form {
+    background-color: #f9f9f9;
+    padding: 20px;
+    border-radius: 4px;
+    margin-bottom: 20px;
+}
+
+#create-post-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#create-post-form input[type="text"],
+#create-post-form textarea {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+#create-post-form textarea {
+    min-height: 100px;
+}
+
+#create-post-form button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#create-post-form button[type="submit"] {
+    background-color: #4CAF50;
+    color: white;
+}
+
+#create-post-form button[type="button"] {
+    background-color: #f44336;
+    color: white;
+}
+
+#posts-list {
+    margin-top: 20px;
+}
+
+/* Add these styles for categories */
+.categories-section {
+    margin: 15px 0;
+}
+
+.categories-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+.category-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background-color: #f0f0f0;
+    padding: 5px 10px;
+    border-radius: 4px;
+    position: relative;
+}
+
+.category-checkbox input[type="checkbox"] {
+    margin: 0;
+}
+
+.category-checkbox label {
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.category-description {
+    display: none;
+}
+
+.category-tooltip {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #333;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 1000;
+    margin-bottom: 5px;
+}
+
+.category-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: #333 transparent transparent transparent;
+}
+
+.selected-categories {
+    margin: 10px 0;
+}
+
+.selected-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.category-tag {
+    display: inline-flex;
+    align-items: center;
+    background-color: #e0e0e0;
+    padding: 4px 8px;
+    border-radius: 16px;
+    font-size: 14px;
+    gap: 4px;
+}
+
+.remove-category {
+    background: none;
+    border: none;
+    color: #666;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 0 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.remove-category:hover {
+    color: #ff4444;
+}

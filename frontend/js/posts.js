@@ -4,62 +4,131 @@
 function loadFeedPage() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
-      <h2>Feed</h2>
-      <div id="post-form">
-        <h3>Create a New Post</h3>
-        <form id="create-post-form">
-          <input type="text" name="title" placeholder="Title" required>
-          <textarea name="content" placeholder="Your post content" required></textarea>
-          <button type="submit">Post</button>
-        </form>
-      </div>
-      <div id="posts-list">
-        <!-- Posts will be loaded here -->
-      </div>
+        <h2>Feed</h2>
+        <button id="show-post-form" class="create-post-btn">Create New Post</button>
+        <div id="post-form" style="display: none;">
+            <h3>Create a New Post</h3>
+            <form id="create-post-form">
+                <input type="text" name="title" placeholder="Title" required>
+                <textarea name="content" placeholder="Your post content" required></textarea>
+                <div id="categories-container"></div>
+                <div class="selected-categories" id="selected-categories"></div>
+                <button type="submit">Post</button>
+                <button type="button" id="cancel-post">Cancel</button>
+            </form>
+        </div>
+        <div id="posts-list"></div>
     `;
-  
-    // Attach event for creating a post.
+
+    // Show form and load categories
+    document.getElementById('show-post-form').addEventListener('click', async function() {
+        document.getElementById('post-form').style.display = 'block';
+        this.style.display = 'none';
+        
+        // Load categories
+        await fetchCategories();
+        createCategoryCheckboxes('categories-container');
+        
+        // Add change event listener for category checkboxes
+        const categoriesContainer = document.getElementById('categories-container');
+        categoriesContainer.addEventListener('change', function(e) {
+            if (e.target.type === 'checkbox') {
+                updateSelectedCategories();
+            }
+        });
+    });
+
+    // Function to update selected categories display
+    function updateSelectedCategories() {
+        const selectedCategoriesDiv = document.getElementById('selected-categories');
+        const selectedCheckboxes = document.querySelectorAll('#categories-container input[type="checkbox"]:checked');
+        
+        let html = '<div class="selected-tags">';
+        selectedCheckboxes.forEach(checkbox => {
+            const categoryName = checkbox.nextElementSibling.textContent.trim();
+            html += `
+                <span class="category-tag">
+                    ${categoryName}
+                    <button type="button" class="remove-category" data-category-id="${checkbox.value}">×</button>
+                </span>
+            `;
+        });
+        html += '</div>';
+        
+        selectedCategoriesDiv.innerHTML = selectedCheckboxes.length > 0 ? html : '';
+
+        // Add click handlers for remove buttons
+        document.querySelectorAll('.remove-category').forEach(button => {
+            button.addEventListener('click', function(e) {
+                const categoryId = e.target.dataset.categoryId;
+                const checkbox = document.querySelector(`#category-${categoryId}`);
+                if (checkbox) {
+                    checkbox.checked = false;
+                    updateSelectedCategories();
+                }
+            });
+        });
+    }
+
+    // Cancel button handler
+    document.getElementById('cancel-post').addEventListener('click', function() {
+        document.getElementById('post-form').style.display = 'none';
+        document.getElementById('show-post-form').style.display = 'block';
+    });
+
+    // Create post handler
     document.getElementById('create-post-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const formData = new FormData(e.target);
-      const postData = {
-        title: formData.get('title'),
-        content: formData.get('content')
-      };
-  
-      fetch('/api/posts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(postData)
-      })
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        
+        // Get selected categories
+        const selectedCategories = Array.from(document.querySelectorAll('#categories-container input[type="checkbox"]:checked'))
+            .map(checkbox => parseInt(checkbox.value));
+
+        const postData = {
+            title: formData.get('title'),
+            content: formData.get('content'),
+            categories: selectedCategories
+        };
+
+        fetch('/api/posts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(postData)
+        })
         .then(response => response.json())
         .then(result => {
-          if (result.success) {
-            fetchPosts();
-          } else {
-            alert('Error creating post: ' + result.message);
-          }
+            if (result.status === 'success') {
+                e.target.reset();
+                document.getElementById('post-form').style.display = 'none';
+                document.getElementById('show-post-form').style.display = 'block';
+                document.getElementById('selected-categories').innerHTML = '';
+                fetchPosts();
+            } else {
+              console.log('Error creating post: ' + result.message);
+            }
         })
         .catch(error => console.error('Error:', error));
     });
-  
-    // Load posts list.
+
     fetchPosts();
-  }
-  
-  function fetchPosts() {
+}
+
+function fetchPosts() {
     fetch('/api/posts')
       .then(response => response.json())
       .then(posts => {
         displayPosts(posts);
       })
       .catch(error => console.error('Error fetching posts:', error));
-  }
-  
-  function displayPosts(posts) {
+}
+
+function displayPosts(posts) {
     const postsList = document.getElementById('posts-list');
     postsList.innerHTML = '';
-  
+
     posts.forEach(post => {
       const postElement = document.createElement('div');
       postElement.className = 'post';
@@ -70,10 +139,10 @@ function loadFeedPage() {
       `;
       postsList.appendChild(postElement);
     });
-  }
-  
-  // Load a specific post's details and comments.
-  function loadPostDetails(postId) {
+}
+
+// Load a specific post's details and comments.
+function loadPostDetails(postId) {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
       <div id="post-details"></div>
@@ -87,7 +156,7 @@ function loadFeedPage() {
       </div>
       <button onclick="loadPage('feed')">Back to Feed</button>
     `;
-  
+
     // Fetch and display the post.
     fetch('/api/posts/' + postId)
       .then(response => response.json())
@@ -98,10 +167,10 @@ function loadFeedPage() {
         `;
       })
       .catch(error => console.error('Error fetching post:', error));
-  
+
     // Load comments.
     loadComments(postId);
-  
+
     // Handle new comment submission.
     document.getElementById('comment-form').addEventListener('submit', function(e) {
       e.preventDefault();
@@ -117,27 +186,27 @@ function loadFeedPage() {
             loadComments(postId);
             e.target.comment.value = '';
           } else {
-            alert('Error adding comment: ' + result.message);
+            console.log('Error adding comment: ' + result.message);
           }
         })
         .catch(error => console.error('Error:', error));
     });
-  }
-  
-  // Fetch comments for a given post.
-  function loadComments(postId) {
+}
+
+// Fetch comments for a given post.
+function loadComments(postId) {
     fetch(`/api/posts/${postId}/comments?page=1&limit=10`)
       .then(response => response.json())
       .then(comments => {
         displayComments(comments);
       })
       .catch(error => console.error('Error fetching comments:', error));
-  }
-  
-  function displayComments(comments) {
+}
+
+function displayComments(comments) {
     const commentsList = document.getElementById('comments-list');
     commentsList.innerHTML = '';
-  
+
     comments.forEach(comment => {
       const commentElement = document.createElement('div');
       commentElement.className = 'comment';
@@ -147,9 +216,8 @@ function loadFeedPage() {
       `;
       commentsList.appendChild(commentElement);
     });
-  }
-  
-  // Expose post functions globally.
-  window.loadFeedPage = loadFeedPage;
-  window.loadPostDetails = loadPostDetails;
-  
+}
+
+// Expose post functions globally.
+window.loadFeedPage = loadFeedPage;
+window.loadPostDetails = loadPostDetails;
