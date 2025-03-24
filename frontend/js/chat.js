@@ -59,8 +59,10 @@ function initChatSocket() {
       case 'user_list_response':
         clearTimeout(userListTimeout);
         const users = JSON.parse(data.content);
-        console.log(users)
         updateUserList(users);
+        break;
+      case 'status_update':
+        handleStatusUpdate(data);
         break;
       case 'chat_message':
         displayChatMessage(data);
@@ -184,6 +186,43 @@ function getCurrentUserId() {
   // This should return the logged-in user's ID
   // You might want to store this in localStorage or as a global variable when the user logs in
   return localStorage.getItem('currentUserId');
+}
+
+// Add these new functions:
+function handleStatusUpdate(data) {
+    const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
+    
+    if (!userElement) {
+        // User not found in list, request updated user list
+        requestUserList();
+        return;
+    }
+
+    // Update status indicator
+    updateUserStatus(userElement, data.content);
+
+    // If there's an open chat window with this user, update its status too
+    const chatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
+    if (chatWindow) {
+        const statusSpan = chatWindow.querySelector('.status');
+        if (statusSpan) {
+            statusSpan.className = `status ${data.content}`;
+            statusSpan.textContent = data.content;
+        }
+    }
+}
+
+function updateUserStatus(userElement, status) {
+    // Remove old status
+    userElement.classList.remove('online', 'offline');
+    // Add new status
+    userElement.classList.add(status);
+    
+    // Update status indicator if it exists
+    const statusIndicator = userElement.querySelector('.status-indicator');
+    if (statusIndicator) {
+        statusIndicator.className = `status-indicator ${status}`;
+    }
 }
 
 // Expose chat functions globally.
