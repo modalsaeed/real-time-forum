@@ -37,6 +37,7 @@ function loadLoginPage() {
             updateNavbar(true);
             loadPage('feed');
             // Optionally store result.data.token if needed.
+            fetchCurrentUserProfile()
           } else {
             console.log('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
           }
