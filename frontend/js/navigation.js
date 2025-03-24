@@ -6,8 +6,7 @@ const routes = {
     register: window.loadRegisterPage,
     feed: window.loadFeedPage,
     chat: window.loadChatPage,
-    // If a profile view is not implemented, you can default to feed:
-    profile: window.loadProfilePage || window.loadFeedPage
+    profile: window.loadProfilePage
   };
   
   function loadPage(page) {
@@ -39,4 +38,3 @@ const routes = {
   // Expose functions globally.
   window.loadPage = loadPage;
   window.updateNavbar = updateNavbar;
-  
