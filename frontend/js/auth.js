@@ -17,12 +17,11 @@ function loadLoginPage() {
       <p>Don't have an account? <a href="#" onclick="loadPage('register')">Register here</a></p>
     `;
   
-    const loginForm = document.getElementById('login-form');
-    loginForm.addEventListener('submit', function(e) {
+    document.getElementById('login-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const data = {
-        identifier: loginForm.identifier.value,
-        password: loginForm.password.value,
+        identifier: e.target.identifier.value,
+        password: e.target.password.value,
       };
   
       fetch('/api/auth/login', {
@@ -30,17 +29,16 @@ function loadLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-        .then(response => response.json())
-        .then(result => {
-          if (result.success) {
-            updateNavbar(true);
-            loadPage('feed');
-            // Establish websocket connection (handled in app.js)
-          } else {
-            alert('Login failed: ' + result.message);
-          }
-        })
-        .catch(error => console.error('Login error:', error));
+      .then(response => response.json())
+      .then(result => {
+        if (result.success) {
+          updateNavbar(true);
+          loadPage('feed');
+        } else {
+          alert('Login failed: ' + result.message);
+        }
+      })
+      .catch(error => console.error('Login error:', error));
     });
   }
   
@@ -50,6 +48,7 @@ function loadLoginPage() {
     mainContent.innerHTML = `
       <h2>Register</h2>
       <form id="register-form">
+        <!-- Registration form fields -->
         <label for="nickname">Nickname:</label>
         <input type="text" id="nickname" name="nickname" required>
         
@@ -80,17 +79,16 @@ function loadLoginPage() {
       <p>Already have an account? <a href="#" onclick="loadPage('login')">Login here</a></p>
     `;
   
-    const registerForm = document.getElementById('register-form');
-    registerForm.addEventListener('submit', function(e) {
+    document.getElementById('register-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const data = {
-        nickname: registerForm.nickname.value,
-        age: registerForm.age.value,
-        gender: registerForm.gender.value,
-        firstName: registerForm.firstName.value,
-        lastName: registerForm.lastName.value,
-        email: registerForm.email.value,
-        password: registerForm.password.value,
+        nickname: e.target.nickname.value,
+        age: e.target.age.value,
+        gender: e.target.gender.value,
+        firstName: e.target.firstName.value,
+        lastName: e.target.lastName.value,
+        email: e.target.email.value,
+        password: e.target.password.value,
       };
   
       fetch('/api/auth/register', {
@@ -98,16 +96,16 @@ function loadLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-        .then(response => response.json())
-        .then(result => {
-          if (result.success) {
-            alert('Registration successful! Please login.');
-            loadPage('login');
-          } else {
-            alert('Registration failed: ' + result.message);
-          }
-        })
-        .catch(error => console.error('Registration error:', error));
+      .then(response => response.json())
+      .then(result => {
+        if (result.success) {
+          alert('Registration successful! Please login.');
+          loadPage('login');
+        } else {
+          alert('Registration failed: ' + result.message);
+        }
+      })
+      .catch(error => console.error('Registration error:', error));
     });
   }
   
@@ -124,7 +122,13 @@ function loadLoginPage() {
   // Check session on initial load.
   function checkSession() {
     fetch('/api/session')
-      .then(response => response.json())
+      .then(response => {
+        if (!response.ok) {
+          // If unauthorized, force a login view.
+          throw new Error('Unauthorized');
+        }
+        return response.json();
+      })
       .then(data => {
         if (data.isAuthenticated) {
           updateNavbar(true);
@@ -141,7 +145,7 @@ function loadLoginPage() {
       });
   }
   
-  // Expose functions globally
+  // Expose functions globally.
   window.loadLoginPage = loadLoginPage;
   window.loadRegisterPage = loadRegisterPage;
   window.logout = logout;
