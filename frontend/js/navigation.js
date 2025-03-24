@@ -1,22 +1,21 @@
 // navigation.js
 
-// Simple router: map page names to view functions.
+// Declare routes at the top so they are available for loadPage() calls.
 const routes = {
-    login: loadLoginPage,
+    login: loadLoginPage,    // Defined in auth.js (make sure auth.js exposes these functions)
     register: loadRegisterPage,
-    feed: loadFeedPage,
-    chat: loadChatPage,
-    profile: loadProfilePage,
+    feed: loadFeedPage,      // Defined in posts.js
+    chat: loadChatPage,      // Defined in chat.js
+    profile: loadProfilePage // (Assume a profile view; implement accordingly)
   };
   
-  // Load a given page by its key.
   function loadPage(page) {
-    // Clear main content area.
     const mainContent = document.getElementById('main-content');
-    mainContent.innerHTML = '';
+    mainContent.innerHTML = ''; // Clear the content area
   
-    // Call the corresponding view function (or default to login).
-    (routes[page] || loadLoginPage)();
+    // Use the corresponding route function; default to login if not found.
+    const viewFunction = routes[page] || loadLoginPage;
+    viewFunction();
   }
   
   // Update the navigation bar based on authentication status.
@@ -37,7 +36,7 @@ const routes = {
     }
   }
   
-  // Expose navigation functions globally.
+  // Expose functions globally.
   window.loadPage = loadPage;
   window.updateNavbar = updateNavbar;
   
