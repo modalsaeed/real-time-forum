@@ -38,12 +38,12 @@ function loadLoginPage() {
             loadPage('feed');
             // Optionally store result.data.token if needed.
           } else {
-            alert('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
+            console.log('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
           }
         })
         .catch(error => {
           console.error('Login error:', error);
-          alert('Login failed: ' + error);
+          console.log('Login failed: ' + error);
         });
     });
   }
@@ -107,12 +107,12 @@ function loadLoginPage() {
           if (result.status === 'success') {
             loadPage('login');
           } else {
-            alert('Registration failed: ' + (result.data ? result.data.message : 'Unknown error'));
+            console.log('Registration failed: ' + (result.data ? result.data.message : 'Unknown error'));
           }
         })
         .catch(error => {
           console.error('Registration error:', error);
-          alert('Registration failed: ' + error);
+          console.log('Registration failed: ' + error);
         });
     });
   }
