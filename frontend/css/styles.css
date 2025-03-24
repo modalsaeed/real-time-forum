@@ -195,3 +195,25 @@ body {
 .remove-category:hover {
     color: #ff4444;
 }
+
+.post-categories {
+    margin: 10px 0;
+}
+
+.category-tag {
+    background: #e0e0e0;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.9em;
+    margin-right: 5px;
+}
+
+.post-meta {
+    color: #666;
+    font-size: 0.9em;
+    margin: 10px 0;
+}
+
+.post-meta span {
+    margin-right: 15px;
+}

@@ -118,26 +118,58 @@ function loadFeedPage() {
 
 function fetchPosts() {
     fetch('/api/posts')
-      .then(response => response.json())
-      .then(posts => {
-        displayPosts(posts);
-      })
-      .catch(error => console.error('Error fetching posts:', error));
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success' && data.data && Array.isArray(data.data.posts)) {
+                displayPosts(data.data.posts);
+            } else {
+                throw new Error('Invalid data format received from server');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching posts:', error);
+            const postsList = document.getElementById('posts-list');
+            postsList.innerHTML = '<p class="error">Failed to load posts. Please try again later.</p>';
+        });
 }
 
 function displayPosts(posts) {
     const postsList = document.getElementById('posts-list');
     postsList.innerHTML = '';
 
+    if (!Array.isArray(posts) || posts.length === 0) {
+        postsList.innerHTML = '<p>No posts found.</p>';
+        return;
+    }
+
     posts.forEach(post => {
-      const postElement = document.createElement('div');
-      postElement.className = 'post';
-      postElement.innerHTML = `
-        <h3>${post.title}</h3>
-        <p>${post.content}</p>
-        <button onclick="loadPostDetails(${post.id})">View Comments</button>
-      `;
-      postsList.appendChild(postElement);
+        const postElement = document.createElement('div');
+        postElement.className = 'post';
+        
+        // Create categories HTML if categories exist
+        const categoriesHtml = post.Categories ? `
+            <div class="post-categories">
+                ${post.Categories.map(cat => `
+                    <span class="category-tag">${cat.name}</span>
+                `).join('')}
+            </div>
+        ` : '';
+
+        const createdDate = new Date(post.created_at).toLocaleString();
+        
+        postElement.innerHTML = `
+            <h3>${post.title}</h3>
+            <p>${post.content}</p>
+            ${categoriesHtml}
+            <div class="post-meta">
+                <span>Posted: ${createdDate}</span>
+                <span>👍 ${post.Likes}</span>
+                <span>👎 ${post.Dislikes}</span>
+                <span>💬 ${post.Comments}</span>
+            </div>
+            <button onclick="loadPostDetails(${post.id})">View Comments</button>
+        `;
+        postsList.appendChild(postElement);
     });
 }
 
