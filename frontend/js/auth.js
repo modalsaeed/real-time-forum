@@ -34,6 +34,7 @@ function loadLoginPage() {
         if (result.success) {
           updateNavbar(true);
           loadPage('feed');
+          // WebSocket initialization can occur in app.js
         } else {
           alert('Login failed: ' + result.message);
         }
@@ -48,7 +49,6 @@ function loadLoginPage() {
     mainContent.innerHTML = `
       <h2>Register</h2>
       <form id="register-form">
-        <!-- Registration form fields -->
         <label for="nickname">Nickname:</label>
         <input type="text" id="nickname" name="nickname" required>
         
@@ -124,7 +124,6 @@ function loadLoginPage() {
     fetch('/api/session')
       .then(response => {
         if (!response.ok) {
-          // If unauthorized, force a login view.
           throw new Error('Unauthorized');
         }
         return response.json();
