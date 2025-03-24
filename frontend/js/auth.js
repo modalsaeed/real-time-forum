@@ -54,24 +54,24 @@ function loadLoginPage() {
     mainContent.innerHTML = `
       <h2>Register</h2>
       <form id="register-form">
-        <label for="nickname">Nickname:</label>
-        <input type="text" id="nickname" name="nickname" required>
+        <label for="username">Nickname:</label>
+        <input type="text" id="username" name="username" required>
         
-        <label for="age">Age:</label>
-        <input type="number" id="age" name="age" required>
+        <label for="birthdate">Birth Date:</label>
+        <input type="date" id="birthdate" name="birthdate" required>
         
         <label for="gender">Gender:</label>
         <select id="gender" name="gender" required>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
           <option value="other">Other</option>
         </select>
         
-        <label for="firstName">First Name:</label>
-        <input type="text" id="firstName" name="firstName" required>
+        <label for="first_name">First Name:</label>
+        <input type="text" id="first_name" name="first_name" required>
         
-        <label for="lastName">Last Name:</label>
-        <input type="text" id="lastName" name="lastName" required>
+        <label for="last_name">Last Name:</label>
+        <input type="text" id="last_name" name="last_name" required>
         
         <label for="email">Email:</label>
         <input type="email" id="email" name="email" required>
@@ -87,11 +87,11 @@ function loadLoginPage() {
     document.getElementById('register-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const data = {
-        nickname: e.target.nickname.value,
-        age: e.target.age.value,
+        username: e.target.username.value,
+        birthdate: e.target.birthdate.value,
         gender: e.target.gender.value,
-        firstName: e.target.firstName.value,
-        lastName: e.target.lastName.value,
+        first_name: e.target.first_name.value,
+        last_name: e.target.last_name.value,
         email: e.target.email.value,
         password: e.target.password.value,
       };
@@ -105,7 +105,6 @@ function loadLoginPage() {
         .then(result => {
           console.log('Register response:', result);
           if (result.status === 'success') {
-            alert(result.data.message);
             loadPage('login');
           } else {
             alert('Registration failed: ' + (result.data ? result.data.message : 'Unknown error'));
@@ -158,4 +157,3 @@ function loadLoginPage() {
   window.loadRegisterPage = loadRegisterPage;
   window.logout = logout;
   window.checkSession = checkSession;
-  
