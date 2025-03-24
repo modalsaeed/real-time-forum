@@ -29,17 +29,22 @@ function loadLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      .then(response => response.json())
-      .then(result => {
-        if (result.success) {
-          updateNavbar(true);
-          loadPage('feed');
-          // WebSocket initialization can occur in app.js
-        } else {
-          alert('Login failed: ' + result.message);
-        }
-      })
-      .catch(error => console.error('Login error:', error));
+        .then(response => response.json())
+        .then(result => {
+          console.log('Login response:', result);
+          // Check for a success status in the response.
+          if (result.status === 'success') {
+            updateNavbar(true);
+            loadPage('feed');
+            // Optionally store result.data.token if needed.
+          } else {
+            alert('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
+          }
+        })
+        .catch(error => {
+          console.error('Login error:', error);
+          alert('Login failed: ' + error);
+        });
     });
   }
   
@@ -96,16 +101,20 @@ function loadLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      .then(response => response.json())
-      .then(result => {
-        if (result.success) {
-          alert('Registration successful! Please login.');
-          loadPage('login');
-        } else {
-          alert('Registration failed: ' + result.message);
-        }
-      })
-      .catch(error => console.error('Registration error:', error));
+        .then(response => response.json())
+        .then(result => {
+          console.log('Register response:', result);
+          if (result.status === 'success') {
+            alert(result.data.message);
+            loadPage('login');
+          } else {
+            alert('Registration failed: ' + (result.data ? result.data.message : 'Unknown error'));
+          }
+        })
+        .catch(error => {
+          console.error('Registration error:', error);
+          alert('Registration failed: ' + error);
+        });
     });
   }
   
