@@ -17,7 +17,11 @@ function loadFeedPage() {
                 <button type="button" id="cancel-post">Cancel</button>
             </form>
         </div>
-        <div id="posts-list"></div>
+        <div id="posts-loading">
+            <p>Loading posts...</p>
+            <div class="loading-spinner"></div>
+        </div>
+        <div id="posts-list" style="display: none;"></div>
     `;
 
     // Show form and load categories
@@ -113,10 +117,17 @@ function loadFeedPage() {
         .catch(error => console.error('Error:', error));
     });
 
+    // Improved fetchPosts with loading state
     fetchPosts();
 }
 
 function fetchPosts() {
+    const loadingElement = document.getElementById('posts-loading');
+    const postsListElement = document.getElementById('posts-list');
+    
+    loadingElement.style.display = 'block';
+    postsListElement.style.display = 'none';
+    
     fetch('/api/posts')
         .then(response => response.json())
         .then(data => {
@@ -128,8 +139,11 @@ function fetchPosts() {
         })
         .catch(error => {
             console.error('Error fetching posts:', error);
-            const postsList = document.getElementById('posts-list');
-            postsList.innerHTML = '<p class="error">Failed to load posts. Please try again later.</p>';
+            postsListElement.innerHTML = '<p class="error">Failed to load posts. Please try again later.</p>';
+        })
+        .finally(() => {
+            loadingElement.style.display = 'none';
+            postsListElement.style.display = 'block';
         });
 }
 
