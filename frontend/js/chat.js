@@ -4,43 +4,7 @@ let chatSocket;
 let userListTimeout;
 const USER_LIST_TIMEOUT = 5000; // 5 seconds timeout
 
-// Load Chat view with sidebar
-function loadChatPage() {
-  const mainContent = document.getElementById('main-content');
-  mainContent.innerHTML = `
-    <div class="chat-container">
-      <div class="chat-main">
-        <h2>Chat</h2>
-        <div id="chat-window">
-          <div id="chat-messages"></div>
-          <form id="chat-form">
-            <input type="text" name="message" placeholder="Type your message" required>
-            <button type="submit">Send</button>
-          </form>
-        </div>
-      </div>
-      <div class="users-sidebar">
-        <h3>Online Users</h3>
-        <div id="online-users"></div>
-      </div>
-    </div>
-  `;
-
-  initChatSocket();
-
-  // Handle sending messages.
-  document.getElementById('chat-form').addEventListener('submit', function(e) {
-    e.preventDefault();
-    const messageInput = e.target.message;
-    const message = messageInput.value;
-    if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
-      chatSocket.send(JSON.stringify({ message }));
-      messageInput.value = '';
-    }
-  });
-}
-
-// Initialize the WebSocket connection.
+// Initialize the WebSocket connection when user logs in
 function initChatSocket() {
   chatSocket = new WebSocket('ws://localhost:8080/api/chat');
 
@@ -127,6 +91,7 @@ function updateUserList(users) {
   });
 }
 
+// Update the chat window positioning
 function openPrivateChat(user) {
   let chatWindow = document.querySelector(`.private-chat-${user.id}`); // Changed to use ID instead of username
   
@@ -134,6 +99,8 @@ function openPrivateChat(user) {
     chatWindow = document.createElement('div');
     chatWindow.className = `private-chat private-chat-${user.id}`; // Changed to use ID instead of username
     chatWindow.dataset.userId = user.id; // Store user ID in the chat window
+    
+    chatWindow.style.right = '270px'; // Position next to side panel
     
     chatWindow.innerHTML = `
       <div class="chat-header">
@@ -224,6 +191,3 @@ function updateUserStatus(userElement, status) {
         statusIndicator.className = `status-indicator ${status}`;
     }
 }
-
-// Expose chat functions globally.
-window.loadChatPage = loadChatPage;

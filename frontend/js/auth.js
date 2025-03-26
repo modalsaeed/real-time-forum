@@ -34,8 +34,7 @@ function loadLoginPage() {
           console.log('Login response:', result);
           // Check for a success status in the response.
           if (result.status === 'success') {
-            updateNavbar(true);
-            loadPage('feed');
+            handleSuccessfulLogin(result.data);
             // Optionally store result.data.token if needed.
             fetchCurrentUserProfile()
           } else {
@@ -65,7 +64,6 @@ function loadLoginPage() {
         <select id="gender" name="gender" required>
           <option value="Male">Male</option>
           <option value="Female">Female</option>
-          <option value="other">Other</option>
         </select>
         
         <label for="first_name">First Name:</label>
@@ -121,11 +119,19 @@ function loadLoginPage() {
   // Logout functionality.
   function logout() {
     fetch('/api/auth/logout', { method: 'POST' })
-      .then(() => {
-        updateNavbar(false);
-        loadPage('login');
-      })
-      .catch(error => console.error('Logout error:', error));
+        .then(() => {
+            if (chatSocket) {
+                chatSocket.close();
+            }
+            const chatPanel = document.getElementById('chat-side-panel');
+            if (chatPanel) {
+                chatPanel.classList.add('hidden');
+            }
+            document.body.classList.remove('has-chat-panel');
+            updateNavbar(false);
+            loadPage('login');
+        })
+        .catch(error => console.error('Logout error:', error));
   }
   
   // Check session on initial load.
@@ -151,6 +157,22 @@ function loadLoginPage() {
         updateNavbar(false);
         loadPage('login');
       });
+  }
+
+  function handleSuccessfulLogin(userData) {
+    // First update the navigation and load the feed page
+    updateNavbar(true);
+    loadPage('feed');
+    
+    // Then initialize chat panel after a small delay to ensure DOM is updated
+    setTimeout(() => {
+        const chatPanel = document.getElementById('chat-side-panel');
+        if (chatPanel) {
+            document.body.classList.add('has-chat-panel');
+            chatPanel.classList.remove('hidden');
+            initChatSocket(); // Initialize chat functionality
+        }
+    }, 100);
   }
   
   // Expose functions globally.

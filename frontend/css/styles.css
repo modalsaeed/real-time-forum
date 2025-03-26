@@ -418,14 +418,22 @@ h2 {
 .private-chat {
   position: fixed;
   bottom: 0;
-  right: 270px;
+  right: 270px; /* Position next to side panel */
   width: 300px;
   height: 400px;
   background: white;
   border: 1px solid #ddd;
   border-radius: 5px 5px 0 0;
-  display: flex;
-  flex-direction: column;
+  z-index: 990;
+}
+
+/* Adjust spacing for multiple chat windows */
+.private-chat:nth-of-type(2) {
+  right: 580px;
+}
+
+.private-chat:nth-of-type(3) {
+  right: 890px;
 }
 
 .chat-header {
@@ -493,4 +501,26 @@ h2 {
     border-radius: 10px;
     font-size: 12px;
     margin-left: 5px;
+}
+
+.chat-side-panel {
+  position: fixed;
+  right: 0;
+  top: 60px; /* Adjust based on your navbar height */
+  bottom: 0;
+  width: 250px;
+  background: white;
+  border-left: 1px solid #ddd;
+  box-shadow: -2px 0 5px rgba(0,0,0,0.1);
+  z-index: 1000;
+  transition: transform 0.3s ease;
+}
+
+.chat-side-panel.hidden {
+  transform: translateX(100%);
+}
+
+/* Adjust main content when chat panel is visible */
+.has-chat-panel #main-content {
+  margin-right: 250px;
 }

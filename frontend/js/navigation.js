@@ -5,8 +5,8 @@ const routes = {
     login: window.loadLoginPage,
     register: window.loadRegisterPage,
     feed: window.loadFeedPage,
-    chat: window.loadChatPage,
     profile: window.loadProfilePage
+    // Remove chat route since it's now always visible
   };
   
   function loadPage(page) {
@@ -21,19 +21,18 @@ const routes = {
   function updateNavbar(isAuthenticated) {
     const navbar = document.getElementById('navbar');
     if (isAuthenticated) {
-      navbar.innerHTML = `
-        <button onclick="loadPage('feed')">Feed</button>
-        <button onclick="loadPage('chat')">Chat</button>
-        <button onclick="loadPage('profile')">Profile</button>
-        <button onclick="logout()">Logout</button>
-      `;
+        navbar.innerHTML = `
+            <button onclick="loadPage('feed')">Feed</button>
+            <button onclick="loadPage('profile')">Profile</button>
+            <button onclick="logout()">Logout</button>
+        `;
     } else {
-      navbar.innerHTML = `
-        <button onclick="loadPage('login')">Login</button>
-        <button onclick="loadPage('register')">Register</button>
-      `;
+        navbar.innerHTML = `
+            <button onclick="loadPage('login')">Login</button>
+            <button onclick="loadPage('register')">Register</button>
+        `;
     }
-  }
+}
   
   // Expose functions globally.
   window.loadPage = loadPage;
