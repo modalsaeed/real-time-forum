@@ -541,6 +541,33 @@ async function createCommentElement(comment, replyLimit) {
     return commentElement;
 }
 
+function loadAllReplies(commentId, repliesContainer, loadButton) {
+    loadButton.textContent = 'Loading...';
+    loadButton.disabled = true;
+    
+    fetch(`/api/comments/${commentId}/replies`)
+        .then(response => response.json())
+        .then(async result => {
+            if (result.status === 'success' && Array.isArray(result.data)) {
+                // Remove the existing initial replies (to avoid duplicates)
+                repliesContainer.innerHTML = '';
+                
+                // Create and append all reply elements
+                for (const reply of result.data) {
+                    const replyElement = await createCommentElement(reply, 0);
+                    replyElement.classList.add('reply');
+                    repliesContainer.appendChild(replyElement);
+                }
+            } else {
+                throw new Error('Invalid reply data format received');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading replies:', error);
+            loadButton.textContent = 'Failed to load replies. Try again.';
+            loadButton.disabled = false;
+        });
+}
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
