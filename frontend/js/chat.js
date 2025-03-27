@@ -15,10 +15,18 @@ async function initChatSocket() {
 
   chatSocket.onopen = function () {
     console.log('Chat WebSocket connection established.');
-    // Set timeout to check if user list is received
-    userListTimeout = setTimeout(() => {
-      requestUserList();
-    }, USER_LIST_TIMEOUT);
+    // Send initial status update
+    chatSocket.send(JSON.stringify({
+      type: 'status_update',
+      content: 'online',
+      sender_id: userId
+    }));
+    
+    // Initial user list request
+    requestUserList();
+    
+    // Set up periodic user list updates
+    setInterval(requestUserList, 30000); // Update every 30 seconds
   };
 
   chatSocket.onmessage = function (event) {
@@ -192,7 +200,7 @@ function handleStatusUpdate(data) {
   const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
 
   if (!userElement) {
-    // User not found in list, request updated user list
+    // If we don't have this user in our list, request a full update
     requestUserList();
     return;
   }
@@ -200,7 +208,7 @@ function handleStatusUpdate(data) {
   // Update status indicator
   updateUserStatus(userElement, data.content);
 
-  // If there's an open chat window with this user, update its status too
+  // Update chat window if open
   const chatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
   if (chatWindow) {
     const statusSpan = chatWindow.querySelector('.status');
@@ -221,3 +229,14 @@ function updateUserStatus(userElement, status) {
     statusIndicator.className = `status-indicator ${status}`;
   }
 }
+
+// Add a new function to handle user disconnection
+window.addEventListener('beforeunload', () => {
+  if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+    chatSocket.send(JSON.stringify({
+      type: 'status_update',
+      content: 'offline',
+      sender_id: getCurrentUserId()
+    }));
+  }
+});
