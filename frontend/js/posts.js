@@ -171,7 +171,16 @@ function displayPosts(posts) {
 
         const createdDate = new Date(post.created_at).toLocaleString();
         
+        // Add a placeholder for user info that will be populated
+        const userInfoPlaceholder = `
+            <div class="post-author" id="post-author-${post.id}">
+                <div class="author-image-placeholder"></div>
+                <span>Loading user...</span>
+            </div>
+        `;
+        
         postElement.innerHTML = `
+            ${userInfoPlaceholder}
             <h3>${post.title}</h3>
             <p>${post.content}</p>
             ${categoriesHtml}
@@ -184,7 +193,42 @@ function displayPosts(posts) {
             <button onclick="loadPostDetails(${post.id})">View Comments</button>
         `;
         postsList.appendChild(postElement);
+        
+        // Fetch and display the user information
+        loadPostAuthorInfo(post.id, post.user_id);
     });
+}
+
+// New function to load post author information
+async function loadPostAuthorInfo(postId, userId) {
+    try {
+        const userProfile = await fetchUserProfile(userId);
+        if (userProfile) {
+            const authorContainer = document.getElementById(`post-author-${postId}`);
+            if (authorContainer) {
+                authorContainer.innerHTML = `
+                    <img 
+                        src="${userProfile.image_path}" 
+                        alt="${userProfile.username}" 
+                        class="author-profile-image" 
+                        title="${userProfile.first_name} ${userProfile.last_name}"
+                        onclick="loadProfilePage(${userId})"
+                    >
+                    <span class="author-name" title="View profile">${userProfile.username}</span>
+                `;
+                
+                // Add pointer cursor style to make it clear the image is clickable
+                authorContainer.style.cursor = 'pointer';
+                
+                // Make the entire author container clickable
+                authorContainer.addEventListener('click', () => {
+                    loadProfilePage(userId);
+                });
+            }
+        }
+    } catch (error) {
+        console.error(`Error loading author for post ${postId}:`, error);
+    }
 }
 
 // Load a specific post's details and comments.
@@ -267,3 +311,4 @@ function displayComments(comments) {
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
+window.loadPostAuthorInfo = loadPostAuthorInfo;

@@ -622,3 +622,39 @@ h2 {
     font-weight: bold;
     margin-right: 10px;
 }
+
+/* Add to your CSS file */
+.post-author {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.author-image-placeholder {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: #eee;
+    display: inline-block;
+    margin-right: 10px;
+}
+
+.author-profile-image {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+.author-name {
+    font-weight: bold;
+    color: #555;
+    margin-left: 8px;
+}
+
+.author-name:hover, .author-profile-image:hover {
+    text-decoration: underline;
+}
