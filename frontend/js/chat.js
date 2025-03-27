@@ -1,7 +1,8 @@
 let chatSocket;
 let userListTimeout;
-const USER_LIST_TIMEOUT = 5000; // 5 seconds timeout
 let reconnectInterval = 5000; // 5 sec for reconnection attempts
+let activeChatWindow = null;
+let chatWindows = new Map(); // Store all chat windows
 
 // Initialize the WebSocket connection
 async function initChatSocket() {
@@ -205,7 +206,12 @@ async function updateUserList(users) {
 
 // Modify the openPrivateChat function to include message history
 async function openPrivateChat(user) {
-  let chatWindow = document.querySelector(`.private-chat-${user.id}`);
+  // Hide current active chat if exists
+  if (activeChatWindow) {
+    activeChatWindow.style.display = 'none';
+  }
+
+  let chatWindow = chatWindows.get(user.id);
   
   if (!chatWindow) {
     chatWindow = document.createElement('div');
@@ -226,6 +232,7 @@ async function openPrivateChat(user) {
     `;
 
     document.body.appendChild(chatWindow);
+    chatWindows.set(user.id, chatWindow);
     
     // Add form submit event listener
     chatWindow.querySelector('form').addEventListener('submit', (e) => {
@@ -291,13 +298,21 @@ async function openPrivateChat(user) {
     }
   }
 
+  // Show the selected chat window and set it as active
   chatWindow.style.display = 'block';
+  activeChatWindow = chatWindow;
 }
 
-// Close private chat
+// Modify the closePrivateChat function
 function closePrivateChat(userId) {
-  const chatWindow = document.querySelector(`.private-chat-${userId}`);
-  if (chatWindow) chatWindow.remove();
+  const chatWindow = chatWindows.get(userId);
+  if (chatWindow) {
+    chatWindow.remove();
+    chatWindows.delete(userId);
+    if (activeChatWindow === chatWindow) {
+      activeChatWindow = null;
+    }
+  }
 }
 
 // Handle status updates
