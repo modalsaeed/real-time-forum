@@ -3,6 +3,9 @@ let userListTimeout;
 let reconnectInterval = 5000; // 5 sec for reconnection attempts
 let activeChatWindow = null;
 let chatWindows = new Map(); // Store all chat windows
+let currentPage = new Map(); // Track current page for each chat
+let isLoadingMore = new Map(); // Track loading state for each chat
+let hasMoreMessages = new Map(); // Track if there are more messages to load
 
 // Initialize the WebSocket connection
 async function initChatSocket() {
@@ -127,7 +130,7 @@ async function displayChatMessage(data) {
   const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
   
   if (privateChatWindow) {
-    chatMessages = privateChatWindow.querySelector('.chat-messages');
+    chatMessages = privateChatWindow.querySelector('.chat-messages-content');
   }
 
   if (!chatMessages) {
@@ -204,7 +207,7 @@ async function updateUserList(users) {
   });
 }
 
-// Modify the openPrivateChat function to include message history
+// Modify the openPrivateChat function to include message history and initialize pagination
 async function openPrivateChat(user) {
   // Hide current active chat if exists
   if (activeChatWindow) {
@@ -224,7 +227,12 @@ async function openPrivateChat(user) {
         <span class="username">${user.username}</span>
         <button class="close-chat" onclick="closePrivateChat(${user.id})">×</button>
       </div>
-      <div class="chat-messages" id="chat-messages-${user.id}"></div>
+      <div class="chat-messages" id="chat-messages-${user.id}">
+        <div class="chat-messages-content"></div>
+        <div class="typing-indicator" style="display: none;">
+          <span class="username"></span> is typing...
+        </div>
+      </div>
       <form class="private-chat-form">
         <input type="text" placeholder="Type your message" required>
         <button type="submit">Send</button>
@@ -242,11 +250,28 @@ async function openPrivateChat(user) {
       input.value = '';
     });
 
-    // Load chat history
+    // Initialize pagination for this chat
+    currentPage.set(user.id, 1);
+    isLoadingMore.set(user.id, false);
+    hasMoreMessages.set(user.id, true);
+    
+    // Add scroll event listener with debounce and throttle
     const chatMessages = chatWindow.querySelector('.chat-messages');
+    const debouncedScroll = debounce((userId) => {
+        handleScroll(userId);
+    }, 250); // Wait 250ms after scrolling stops
+
+    const throttledScroll = throttle((userId) => {
+        debouncedScroll(userId);
+    }, 500); // Allow execution at most every 500ms
+
+    chatMessages.addEventListener('scroll', () => throttledScroll(user.id));
+
+    // Load chat history
+    const chatMessagesContainer = chatWindow.querySelector('.chat-messages-content');
     
     // Display loading indicator
-    chatMessages.innerHTML = '<div class="loading-messages">Loading messages...</div>';
+    chatMessagesContainer.innerHTML = '<div class="loading-messages">Loading messages...</div>';
     
     try {
       console.log(`Fetching chat history for user ${user.id}`);
@@ -256,10 +281,10 @@ async function openPrivateChat(user) {
       const currentUserId = await getCurrentUserId();
       
       // Clear loading indicator
-      chatMessages.innerHTML = '';
+      chatMessagesContainer.innerHTML = '';
       
       if (!messages || messages.length === 0) {
-        chatMessages.innerHTML = '<div class="info-message">No previous messages</div>';
+        chatMessagesContainer.innerHTML = '<div class="info-message">No previous messages</div>';
         return;
       }
       
@@ -287,20 +312,129 @@ async function openPrivateChat(user) {
           <span class="timestamp">${formattedTime}</span>
         `;
         
-        chatMessages.appendChild(messageElement);
+        chatMessagesContainer.appendChild(messageElement);
       }
       
       // Scroll to bottom
-      chatMessages.scrollTop = chatMessages.scrollHeight;
+      chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
     } catch (error) {
       console.error('Error displaying chat history:', error);
-      chatMessages.innerHTML = `<div class="error-message">Failed to load messages: ${error.message}</div>`;
+      chatMessagesContainer.innerHTML = `<div class="error-message">Failed to load messages: ${error.message}</div>`;
     }
   }
 
   // Show the selected chat window and set it as active
   chatWindow.style.display = 'block';
   activeChatWindow = chatWindow;
+
+  // Add input event listeners for typing detection
+  const input = chatWindow.querySelector('input');
+  let typingTimeout;
+  const TYPING_TIMEOUT = 1000; // 1 second
+
+  input.addEventListener('input', async () => {
+    const currentUserId = await getCurrentUserId();
+    if (!typingTimeout) {
+      // Send typing_start when user starts typing
+      chatSocket.send(JSON.stringify({
+        type: 'typing_start',
+        sender_id: currentUserId,
+        receiver_id: user.id
+      }));
+    }
+
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      // Send typing_end when user stops typing
+      chatSocket.send(JSON.stringify({
+        type: 'typing_end',
+        sender_id: currentUserId,
+        receiver_id: user.id
+      }));
+      typingTimeout = null;
+    }, TYPING_TIMEOUT);
+  });
+}
+
+// Add new function to handle scroll events
+async function handleScroll(userId) {
+  const chatMessages = document.querySelector(`.private-chat-${userId} .chat-messages`);
+  if (!chatMessages) return;
+
+  const scrollTop = chatMessages.scrollTop;
+  const threshold = 100;
+
+  if (scrollTop <= threshold && 
+      !isLoadingMore.get(userId) && 
+      hasMoreMessages.get(userId)) {
+      
+      await loadMoreMessages(userId);
+  }
+}
+
+// Add new function to load more messages
+async function loadMoreMessages(userId) {
+  if (isLoadingMore.get(userId)) return;
+  
+  try {
+    isLoadingMore.set(userId, true);
+    const nextPage = (currentPage.get(userId) || 1) + 1;
+    
+    // Add loading indicator at the top
+    const chatMessages = document.querySelector(`.private-chat-${userId} .chat-messages`);
+    const loadingIndicator = document.createElement('div');
+    loadingIndicator.className = 'loading-indicator';
+    loadingIndicator.textContent = 'Loading more messages...';
+    chatMessages.prepend(loadingIndicator);
+    
+    // Get the current scroll height
+    const oldScrollHeight = chatMessages.scrollHeight;
+    
+    const response = await fetch(`/api/messages?otherUserId=${userId}&page=${nextPage}`);
+    const data = await response.json();
+    
+    // Remove loading indicator
+    loadingIndicator.remove();
+    
+    if (data.messages && data.messages.length > 0) {
+      const currentUserId = await getCurrentUserId();
+      
+      // Create document fragment for better performance
+      const fragment = document.createDocumentFragment();
+      
+      for (const message of data.messages) {
+        const messageElement = document.createElement('div');
+        const isMyMessage = String(message.sender_id) === String(currentUserId);
+        messageElement.className = `chat-message ${isMyMessage ? 'my-message' : 'other-message'}`;
+        
+        const displayName = isMyMessage ? 'Me' : await getUsernameById(message.sender_id);
+        const formattedTime = new Date(message.created_at).toLocaleTimeString();
+        
+        messageElement.innerHTML = `
+          <strong>${displayName}</strong>: ${message.content}
+          <span class="timestamp">${formattedTime}</span>
+        `;
+        
+        fragment.prepend(messageElement);
+      }
+      
+      // Insert messages at the top
+      chatMessages.prepend(fragment);
+      
+      // Maintain scroll position
+      chatMessages.scrollTop = chatMessages.scrollHeight - oldScrollHeight;
+      
+      // Update pagination state
+      currentPage.set(userId, nextPage);
+      hasMoreMessages.set(userId, data.pagination.hasMore);
+    } else {
+      hasMoreMessages.set(userId, false);
+    }
+  } catch (error) {
+    console.error('Error loading more messages:', error);
+  } finally {
+    isLoadingMore.set(userId, false);
+  }
 }
 
 // Modify the closePrivateChat function
@@ -324,14 +458,40 @@ function handleStatusUpdate(data) {
   }
 }
 
-// Show typing indicator
-function showTypingIndicator(senderId) {
-  console.log(`User ${senderId} is typing...`);
+// Update showTypingIndicator function
+async function showTypingIndicator(senderId) {
+  const chatWindow = document.querySelector(`.private-chat-${senderId}`);
+  if (!chatWindow) return;
+
+  try {
+    const username = await getUsernameById(senderId);
+    const typingIndicator = chatWindow.querySelector('.typing-indicator');
+    if (typingIndicator) {
+      typingIndicator.querySelector('.username').textContent = username;
+      typingIndicator.style.display = 'block';
+      
+      // Scroll to bottom to show typing indicator
+      const chatMessages = chatWindow.querySelector('.chat-messages');
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+  } catch (error) {
+    console.error('Error showing typing indicator:', error);
+  }
 }
 
-// Hide typing indicator
+// Update hideTypingIndicator function
 function hideTypingIndicator(senderId) {
-  console.log(`User ${senderId} stopped typing.`);
+  const chatWindow = document.querySelector(`.private-chat-${senderId}`);
+  if (!chatWindow) return;
+
+  try {
+    const typingIndicator = chatWindow.querySelector('.typing-indicator');
+    if (typingIndicator) {
+      typingIndicator.style.display = 'none';
+    }
+  } catch (error) {
+    console.error('Error hiding typing indicator:', error);
+  }
 }
 
 // Mark messages as read
@@ -357,3 +517,33 @@ window.addEventListener('beforeunload', async () => {
     chatSocket.send(JSON.stringify({ type: 'status_update', content: 'offline', sender_id: await getCurrentUserId() }));
   }
 });
+
+// Utility function: debounce
+function debounce(func, wait) {
+  let timeout;
+  return function (...args) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func.apply(this, args), wait);
+  };
+}
+
+// Utility function: throttle
+function throttle(func, limit) {
+  let lastFunc;
+  let lastRan;
+  return function (...args) {
+    const context = this;
+    if (!lastRan) {
+      func.apply(context, args);
+      lastRan = Date.now();
+    } else {
+      clearTimeout(lastFunc);
+      lastFunc = setTimeout(function () {
+        if (Date.now() - lastRan >= limit) {
+          func.apply(context, args);
+          lastRan = Date.now();
+        }
+      }, limit - (Date.now() - lastRan));
+    }
+  };
+}
