@@ -591,6 +591,31 @@ function createPaginationControl(pagination) {
     
     return paginationElement;
 }
+
+function submitCommentReply(commentId, replyText) {
+    const postId = getPostIdFromUrl(); // You need to implement this function to get the current post ID
+    
+    fetch(`/api/comments/${commentId}/replies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: replyText })
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            // Reload comments to show the new reply
+            loadComments(postId);
+        } else {
+            console.error('Error adding reply:', result.message);
+            alert('Failed to add reply. Please try again.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while posting your reply.');
+    });
+}
+
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
