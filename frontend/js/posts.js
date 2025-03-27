@@ -234,51 +234,79 @@ async function loadPostAuthorInfo(postId, userId) {
 function loadPostDetails(postId) {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
-      <div id="post-details"></div>
-      <div id="comments-section">
-        <h3>Comments</h3>
-        <form id="comment-form">
-          <textarea name="comment" placeholder="Your comment" required></textarea>
-          <button type="submit">Comment</button>
-        </form>
-        <div id="comments-list"></div>
-      </div>
-      <button onclick="loadPage('feed')">Back to Feed</button>
+        <div id="post-loading">
+            <p>Loading post...</p>
+            <div class="loading-spinner"></div>
+        </div>
+        <div id="post-details" style="display: none;"></div>
+        <div id="comments-section" style="display: none;">
+            <h3>Comments</h3>
+            <div id="comments-loading">
+                <p>Loading comments...</p>
+                <div class="loading-spinner"></div>
+            </div>
+            <div id="comments-list"></div>
+            <form id="comment-form">
+                <textarea name="comment" placeholder="Your comment" required></textarea>
+                <button type="submit">Comment</button>
+            </form>
+        </div>
+        <button onclick="loadPage('feed')" class="back-button">Back to Feed</button>
     `;
 
-    // Fetch and display the post.
-    fetch('/api/posts/' + postId)
-      .then(response => response.json())
-      .then(post => {
-        document.getElementById('post-details').innerHTML = `
-          <h3>${post.title}</h3>
-          <p>${post.content}</p>
-        `;
-      })
-      .catch(error => console.error('Error fetching post:', error));
-
-    // Load comments.
-    loadComments(postId);
-
-    // Handle new comment submission.
-    document.getElementById('comment-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const commentText = e.target.comment.value;
-      fetch(`/api/posts/${postId}/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: commentText })
-      })
+    // Fetch and display the post
+    fetch(`/api/posts/${postId}`)
         .then(response => response.json())
         .then(result => {
-          if (result.success) {
-            loadComments(postId);
-            e.target.comment.value = '';
-          } else {
-            console.log('Error adding comment: ' + result.message);
-          }
+            if (result.status === 'success' && result.data) {
+                const post = result.data;
+                displayPostDetail(post);
+            } else {
+                throw new Error('Failed to load post details');
+            }
         })
-        .catch(error => console.error('Error:', error));
+        .catch(error => {
+            console.error('Error fetching post:', error);
+            document.getElementById('post-details').innerHTML = `
+                <div class="error-message">
+                    <p>Failed to load post details. Please try again later.</p>
+                </div>
+            `;
+            document.getElementById('post-details').style.display = 'block';
+            document.getElementById('post-loading').style.display = 'none';
+        });
+
+    // Load comments
+    loadComments(postId);
+
+    // Handle new comment submission
+    document.getElementById('comment-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const commentText = e.target.comment.value;
+        
+        if (!commentText.trim()) {
+            return;
+        }
+        
+        fetch(`/api/posts/${postId}/comments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: commentText })
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.status === 'success') {
+                loadComments(postId);
+                e.target.comment.value = '';
+            } else {
+                console.error('Error adding comment:', result.message);
+                alert('Failed to add comment. Please try again.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while posting your comment.');
+        });
     });
 }
 
