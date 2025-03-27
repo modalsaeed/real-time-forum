@@ -616,6 +616,52 @@ function submitCommentReply(commentId, replyText) {
     });
 }
 
+// Get post ID from current URL or page state
+function getPostIdFromUrl() {
+    // This is a placeholder - you need to implement a way to get the current post ID
+    // One option is to store it in a global variable when loading the post
+    // Another is to extract it from the URL if you use URL routing
+    return window.currentPostId || null;
+}
+
+// Like/dislike a post
+function likePost(postId, action) {
+    fetch(`/api/posts/${postId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            // Update the like/dislike count in the UI
+            document.querySelector(`#like-post-${postId} .like-count`).textContent = result.data.likes;
+            document.querySelector(`#dislike-post-${postId} .dislike-count`).textContent = result.data.dislikes;
+        } else {
+            console.error('Error liking post:', result.message);
+        }
+    })
+    .catch(error => console.error('Error:', error));
+}
+
+// Like/dislike a comment
+function likeComment(commentId, action) {
+    fetch(`/api/comments/${commentId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.status === 'success') {
+            // Update the like/dislike count in the UI
+            document.querySelector(`#like-comment-${commentId} .like-count`).textContent = result.data.likes;
+            document.querySelector(`#dislike-comment-${commentId} .dislike-count`).textContent = result.data.dislikes;
+        } else {
+            console.error('Error liking comment:', result.message);
+        }
+    })
+    .catch(error => console.error('Error:', error));
+}
+
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
