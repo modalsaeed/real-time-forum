@@ -424,6 +424,123 @@ async function displayComments(comments, pagination) {
     commentsList.appendChild(fragment);
 }
 
+async function createCommentElement(comment, replyLimit) {
+    const commentElement = document.createElement('div');
+    commentElement.className = 'comment';
+    commentElement.id = `comment-${comment.id}`;
+    
+    // Try to get user info
+    let userHtml = `<span class="comment-author">User ${comment.user_id}</span>`;
+    try {
+        const userProfile = await fetchUserProfile(comment.user_id);
+        if (userProfile) {
+            userHtml = `
+                <div class="comment-author">
+                    <img 
+                        src="${userProfile.image_path}" 
+                        alt="${userProfile.username}" 
+                        class="author-profile-image-small" 
+                        title="${userProfile.first_name} ${userProfile.last_name}"
+                        onclick="loadProfilePage(${comment.user_id})"
+                    >
+                    <span>${userProfile.username}</span>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error(`Error loading user for comment ${comment.id}:`, error);
+    }
+    
+    const createdDate = new Date(comment.created_at).toLocaleString();
+    
+    commentElement.innerHTML = `
+        <div class="comment-header">
+            ${userHtml}
+            <span class="comment-date">${createdDate}</span>
+        </div>
+        <div class="comment-content">${comment.content}</div>
+        <div class="comment-actions">
+            <button class="action-btn like-btn" id="like-comment-${comment.id}">
+                👍 <span class="like-count">${comment.Likes}</span>
+            </button>
+            <button class="action-btn dislike-btn" id="dislike-comment-${comment.id}">
+                👎 <span class="dislike-count">${comment.Dislikes}</span>
+            </button>
+            <button class="reply-btn" id="reply-btn-${comment.id}">Reply</button>
+        </div>
+        <div class="reply-form" id="reply-form-${comment.id}" style="display: none;">
+            <textarea id="reply-text-${comment.id}" placeholder="Write your reply..."></textarea>
+            <div class="reply-actions">
+                <button class="submit-reply" id="submit-reply-${comment.id}">Submit</button>
+                <button class="cancel-reply" id="cancel-reply-${comment.id}">Cancel</button>
+            </div>
+        </div>
+        <div class="replies" id="replies-${comment.id}"></div>
+    `;
+    
+    // Add replies if they exist
+    if (comment.Replies && comment.Replies.length > 0) {
+        const repliesContainer = commentElement.querySelector(`#replies-${comment.id}`);
+        
+        // Create reply elements
+        for (const reply of comment.Replies) {
+            const replyElement = await createCommentElement(reply, 0);
+            replyElement.classList.add('reply');
+            repliesContainer.appendChild(replyElement);
+        }
+        
+        // Show "Load more replies" button if needed
+        if (comment.ReplyCount > comment.Replies.length) {
+            const loadMoreButton = document.createElement('button');
+            loadMoreButton.className = 'load-more-replies';
+            loadMoreButton.textContent = `Show all ${comment.ReplyCount} replies`;
+            loadMoreButton.dataset.commentId = comment.id;
+            loadMoreButton.addEventListener('click', function() {
+                loadAllReplies(comment.id, repliesContainer, this);
+            });
+            
+            repliesContainer.appendChild(loadMoreButton);
+        }
+    }
+    
+    // Setup event listeners after the element is attached to the DOM
+    setTimeout(() => {
+        // Like/dislike functionality
+        commentElement.querySelector(`#like-comment-${comment.id}`).addEventListener('click', () => {
+            likeComment(comment.id, 'like');
+        });
+        
+        commentElement.querySelector(`#dislike-comment-${comment.id}`).addEventListener('click', () => {
+            likeComment(comment.id, 'dislike');
+        });
+        
+        // Reply functionality
+        const replyBtn = commentElement.querySelector(`#reply-btn-${comment.id}`);
+        const replyForm = commentElement.querySelector(`#reply-form-${comment.id}`);
+        const submitReply = commentElement.querySelector(`#submit-reply-${comment.id}`);
+        const cancelReply = commentElement.querySelector(`#cancel-reply-${comment.id}`);
+        
+        replyBtn.addEventListener('click', () => {
+            replyForm.style.display = 'block';
+        });
+        
+        submitReply.addEventListener('click', () => {
+            const replyText = commentElement.querySelector(`#reply-text-${comment.id}`).value;
+            if (replyText.trim()) {
+                submitCommentReply(comment.id, replyText);
+                replyForm.style.display = 'none';
+            }
+        });
+        
+        cancelReply.addEventListener('click', () => {
+            commentElement.querySelector(`#reply-text-${comment.id}`).value = '';
+            replyForm.style.display = 'none';
+        });
+    }, 0);
+    
+    return commentElement;
+}
+
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
