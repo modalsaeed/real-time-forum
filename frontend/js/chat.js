@@ -65,16 +65,29 @@ async function initChatSocket() {
   };
 }
 
+// Add this new function to get username by ID
+async function getUsernameById(userId) {
+  try {
+    const response = await fetch(`/api/users/${userId}`);
+    const data = await response.json();
+    return data.status === 'success' ? data.data.username : `User ${userId}`;
+  } catch (error) {
+    console.error('Error fetching username:', error);
+    return `User ${userId}`;
+  }
+}
+
 // Update the displayChatMessage function
-function displayChatMessage(data) {
-  let chatMessages = document.getElementById('chat-messages');
+async function displayChatMessage(data) {
+  const currentUserId = await getCurrentUserId();
+  let chatMessages;
   
-  // If there's no chat messages container for this user, create one
-  if (!chatMessages) {
-    const privateChatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
-    if (privateChatWindow) {
-      chatMessages = privateChatWindow.querySelector('.chat-messages');
-    }
+  // Find the correct chat window based on the other user's ID
+  const otherUserId = data.sender_id === currentUserId ? data.receiver_id : data.sender_id;
+  const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
+  
+  if (privateChatWindow) {
+    chatMessages = privateChatWindow.querySelector('.chat-messages');
   }
 
   if (!chatMessages) {
@@ -82,11 +95,18 @@ function displayChatMessage(data) {
     return;
   }
 
+  let displayName;
+  if (data.sender_id === currentUserId) {
+    displayName = 'Me';
+  } else {
+    displayName = await getUsernameById(data.sender_id);
+  }
+
   const messageElement = document.createElement('div');
-  messageElement.className = 'chat-message';
+  messageElement.className = `chat-message ${data.sender_id === currentUserId ? 'my-message' : 'other-message'}`;
 
   const formattedTime = new Date(data.created_at).toLocaleTimeString();
-  messageElement.innerHTML = `<strong>${data.sender_id}</strong>: ${data.content} <span class="timestamp">${formattedTime}</span>`;
+  messageElement.innerHTML = `<strong>${displayName}</strong>: ${data.content} <span class="timestamp">${formattedTime}</span>`;
 
   chatMessages.appendChild(messageElement);
   chatMessages.scrollTop = chatMessages.scrollHeight;
