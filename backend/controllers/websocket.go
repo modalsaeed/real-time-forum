@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
+	"time"
+
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
-	"strconv"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -56,20 +57,16 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	utils.WebSocketHub.Register <- client
 
-
-
-
 	go func() {
 		// Wait a short time to ensure client is registered
 		time.Sleep(100 * time.Millisecond)
-
 
 		// Add this to WebSocketHandler after registering the client
 		log.Printf("Client connected: UserID=%d, WebSocketID=%s", client.UserID, client.WebSocketID)
 		utils.WebSocketHub.Mutex.RLock()
 		log.Printf("Current connected clients: %d", len(utils.WebSocketHub.Clients))
 		utils.WebSocketHub.Mutex.RUnlock()
-		
+
 		userStatusList, err := utils.GetOnlineUsers(db)
 		if err == nil {
 			userListData, err := json.Marshal(userStatusList)
@@ -211,7 +208,6 @@ func GetMessageHistory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	otherUserIDStr := r.URL.Query().Get("otherUserId")
 	pageStr := r.URL.Query().Get("page")
-
 	otherUserID, err := strconv.Atoi(otherUserIDStr)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusBadRequest, "Invalid user ID")
@@ -226,13 +222,22 @@ func GetMessageHistory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		}
 	}
 
+	pageSize := 10
+
 	userExists, err := queries.UserExists(db, otherUserID)
 	if err != nil || !userExists {
 		utils.RespondWithError(w, http.StatusBadRequest, "User not found")
 		return
 	}
 
-	messages, err := queries.GetMessages(db, userID, otherUserID, 10, page)
+	// Get total message count for pagination metadata
+	totalMessages, err := queries.GetTotalMessageCount(db, userID, otherUserID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to retrieve message count: "+err.Error())
+		return
+	}
+
+	messages, err := queries.GetMessages(db, userID, otherUserID, pageSize, page)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to retrieve messages: "+err.Error())
 		return
@@ -248,7 +253,19 @@ func GetMessageHistory(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	go sendReadNotification(userID, otherUserID)
 
-	utils.RespondWithJSON(w, http.StatusOK, messages)
+	// Create response with pagination metadata
+	response := map[string]interface{}{
+		"messages": messages,
+		"pagination": map[string]interface{}{
+			"currentPage": page,
+			"pageSize":    pageSize,
+			"totalItems":  totalMessages,
+			"totalPages":  (totalMessages + pageSize - 1) / pageSize, // Ceiling division
+			"hasMore":     (page * pageSize) < totalMessages,
+		},
+	}
+
+	utils.RespondWithJSON(w, http.StatusOK, response)
 }
 
 func sendReadNotification(readerID, senderID int) {

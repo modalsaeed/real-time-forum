@@ -126,7 +126,7 @@ func GetUnreadMessagesCount(db *sql.DB, userID int) (int, error) {
 
 func GetTotalMessageCount(db *sql.DB, userID, otherUserID int) (int, error) {
 	query := `
-        SELECT COUNT(*) FROM messages 
+        SELECT COUNT(*) FROM private_messages
         WHERE (sender_id = ? AND receiver_id = ?) 
         OR (sender_id = ? AND receiver_id = ?)
     `
