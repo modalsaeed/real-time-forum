@@ -2,20 +2,23 @@ package queries
 
 import (
 	"database/sql"
+	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
 	"sort"
 )
 
 func CreateComment(db *sql.DB, comment models.Comment) error {
-	if comment.ParentCommentID != nil {
-		query := `INSERT INTO comments (post_id, user_id, content, parent_comment_id) VALUES (?,?,?,?)`
-		_, err := db.Exec(query, comment.PostID, comment.UserID, comment.Content, comment.ParentCommentID)
-		return err
-	} else {
-		query := `INSERT INTO comments (post_id, user_id, content) VALUES (?,?,?)`
-		_, err := db.Exec(query, comment.PostID, comment.UserID, comment.Content)
-		return err
-	}
+	return database.ExecuteWithRetry0(db, 3, func() error {
+		if comment.ParentCommentID != nil {
+			query := `INSERT INTO comments (post_id, user_id, content, parent_comment_id) VALUES (?,?,?,?)`
+			_, err := db.Exec(query, comment.PostID, comment.UserID, comment.Content, comment.ParentCommentID)
+			return err
+		} else {
+			query := `INSERT INTO comments (post_id, user_id, content) VALUES (?,?,?)`
+			_, err := db.Exec(query, comment.PostID, comment.UserID, comment.Content)
+			return err
+		}
+	})
 }
 
 func GetFirstLevelComments(db *sql.DB, postID int, queryParameters models.UrlParameters) ([]*models.Comment, error) {
