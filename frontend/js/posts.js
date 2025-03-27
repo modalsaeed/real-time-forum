@@ -568,6 +568,29 @@ function loadAllReplies(commentId, repliesContainer, loadButton) {
             loadButton.disabled = false;
         });
 }
+
+function createPaginationControl(pagination) {
+    const paginationElement = document.createElement('div');
+    paginationElement.className = 'comments-pagination';
+    
+    let paginationHtml = '';
+    for (let i = 1; i <= pagination.total_pages; i++) {
+        const activeClass = i === pagination.current_page ? 'active' : '';
+        paginationHtml += `<button class="page-btn ${activeClass}" data-page="${i}">${i}</button>`;
+    }
+    
+    paginationElement.innerHTML = paginationHtml;
+    
+    // Add click handlers to pagination buttons
+    paginationElement.addEventListener('click', (e) => {
+        if (e.target.classList.contains('page-btn')) {
+            const page = e.target.dataset.page;
+            fetchCommentsPage(page);
+        }
+    });
+    
+    return paginationElement;
+}
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
