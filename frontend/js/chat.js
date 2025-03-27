@@ -80,12 +80,48 @@ async function getUsernameById(userId) {
 // Add this new function to fetch chat history
 async function fetchChatHistory(otherUserId) {
   try {
-    const response = await fetch(`/api/messages/${otherUserId}`);
+    // Make sure we have a valid user ID
+    if (!otherUserId) {
+      console.error('Invalid user ID for fetching chat history');
+      return [];
+    }
+    
+    console.log(`Fetching chat history for user: ${otherUserId}`);
+    
+    // Use the correct API endpoint that works
+    const response = await fetch(`/api/messages?otherUserId=${otherUserId}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      // Make sure cookies are sent for authentication if needed
+      credentials: 'include'
+    });
+    
+    if (!response.ok) {
+      console.error(`Server responded with status: ${response.status}`);
+      throw new Error(`Server responded with status: ${response.status}`);
+    }
+    
     const data = await response.json();
-    if (data.status === 'success') {
+    console.log('Response data:', data); // Log the actual response
+    
+    // Check if the data has messages directly
+    if (Array.isArray(data)) {
+      return data;
+    }
+    
+    // Or if it's wrapped in a data structure
+    if (data.status === 'success' && data.messages) {
+      return data.messages;
+    } else if (data.data && Array.isArray(data.data)) {
+      return data.data;
+    } else if (data.messages && Array.isArray(data.messages)) {
       return data.messages;
     }
-    throw new Error(data.message || 'Failed to fetch chat history');
+    
+    console.error('Unexpected response format:', data);
+    throw new Error('Failed to fetch chat history - unexpected response format');
   } catch (error) {
     console.error('Error fetching chat history:', error);
     return [];
@@ -213,28 +249,43 @@ async function openPrivateChat(user) {
 
     // Load chat history
     const chatMessages = chatWindow.querySelector('.chat-messages');
-    const messages = await fetchChatHistory(user.id);
     
     // Display loading indicator
     chatMessages.innerHTML = '<div class="loading-messages">Loading messages...</div>';
     
     try {
-      const currentUserId = await getCurrentUserId();
+      console.log(`Fetching chat history for user ${user.id}`);
+      const messages = await fetchChatHistory(user.id);
+      console.log(`Retrieved ${messages ? messages.length : 0} messages`);
       
-      // Sort messages by timestamp
-      messages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      const currentUserId = await getCurrentUserId();
       
       // Clear loading indicator
       chatMessages.innerHTML = '';
       
+      if (!messages || messages.length === 0) {
+        chatMessages.innerHTML = '<div class="info-message">No previous messages</div>';
+        return;
+      }
+      
+      // Sort messages by timestamp
+      messages.sort((a, b) => {
+        const dateA = new Date(a.created_at || a.timestamp || 0);
+        const dateB = new Date(b.created_at || b.timestamp || 0);
+        return dateA - dateB;
+      });
+      
       // Display each message
       for (const message of messages) {
+        console.log('Processing message:', message);
         const messageElement = document.createElement('div');
-        const isMyMessage = message.sender_id === currentUserId;
+        // Make sure we're comparing the same data types (string vs number)
+        const isMyMessage = String(message.sender_id) === String(currentUserId);
         messageElement.className = `chat-message ${isMyMessage ? 'my-message' : 'other-message'}`;
         
         const displayName = isMyMessage ? 'Me' : await getUsernameById(message.sender_id);
-        const formattedTime = new Date(message.created_at).toLocaleTimeString();
+        const timestamp = message.created_at || message.timestamp || new Date().toISOString();
+        const formattedTime = new Date(timestamp).toLocaleTimeString();
         
         messageElement.innerHTML = `
           <strong>${displayName}</strong>: ${message.content}
@@ -248,7 +299,7 @@ async function openPrivateChat(user) {
       chatMessages.scrollTop = chatMessages.scrollHeight;
     } catch (error) {
       console.error('Error displaying chat history:', error);
-      chatMessages.innerHTML = '<div class="error-message">Failed to load messages</div>';
+      chatMessages.innerHTML = `<div class="error-message">Failed to load messages: ${error.message}</div>`;
     }
   }
 
