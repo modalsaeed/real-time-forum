@@ -4,37 +4,40 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
 	"strings"
 )
 
 func CreatePost(db *sql.DB, post models.Post) error {
-	query := "INSERT INTO posts (title, content, user_id) VALUES (?,?,?)"
-	result, err := db.Exec(query, post.Title, post.Content, post.UserID)
-	if err != nil {
-		return err
-	}
-
-	postID, err := result.LastInsertId()
-	if err != nil {
-		return err
-	}
-
-	for _, categoryID := range post.CategoriesIDs {
-		exists, err := CheckCategory(db, categoryID)
+	return database.ExecuteWithRetry0(db, 3, func() error {
+		query := "INSERT INTO posts (title, content, user_id) VALUES (?,?,?)"
+		result, err := db.Exec(query, post.Title, post.Content, post.UserID)
 		if err != nil {
 			return err
 		}
-		if !exists {
-			return fmt.Errorf("Category with id %d does not exist", categoryID)
-		}
-	}
-	err = AssignCategoriesToPost(db, int(postID), post.CategoriesIDs)
-	if err != nil {
-		return err
-	}
 
-	return nil
+		postID, err := result.LastInsertId()
+		if err != nil {
+			return err
+		}
+
+		for _, categoryID := range post.CategoriesIDs {
+			exists, err := CheckCategory(db, categoryID)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				return fmt.Errorf("Category with id %d does not exist", categoryID)
+			}
+		}
+		err = AssignCategoriesToPost(db, int(postID), post.CategoriesIDs)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 func DeletePost(db *sql.DB, postID int) error {
@@ -110,9 +113,11 @@ func GetPostLikeStatus(db *sql.DB, postID, userID int) (int, error) {
 }
 
 func UpdatePostLikeStatus(db *sql.DB, postID, userID, status int) error {
-	query := `UPDATE post_likes_dislikes SET status = ? WHERE post_id = ? AND user_id = ?`
-	_, err := db.Exec(query, status, postID, userID)
-	return err
+	return database.ExecuteWithRetry0(db, 3, func() error {
+		query := `UPDATE post_likes_dislikes SET status = ? WHERE post_id = ? AND user_id = ?`
+		_, err := db.Exec(query, status, postID, userID)
+		return err
+	})
 }
 
 func GetPost(db *sql.DB, postID int) (*models.Post, error) {
@@ -142,34 +147,35 @@ func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 }
 
 func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Post, error) {
-	var posts []*models.Post
-	var query string
-	var sortQuery string
-	var searchQuery string
-	var params []interface{}
-	offset := (queryParameters.Page - 1) * queryParameters.Limit
+	return database.ExecuteWithRetry(db, 3, func() ([]*models.Post, error) {
+		var posts []*models.Post
+		var query string
+		var sortQuery string
+		var searchQuery string
+		var params []interface{}
+		offset := (queryParameters.Page - 1) * queryParameters.Limit
 
-	switch queryParameters.Sort {
-	case "latest":
-		sortQuery = `created_at DESC`
-	case "top":
-		sortQuery = `((likes-dislikes) * 3 + comments * 2) / ((strftime('%s', 'now') - strftime('%s', p.created_at)) / 3600 + 1) DESC`
-	}
-
-	if queryParameters.Search != "" {
-		if len(queryParameters.Filter) > 0 {
-			searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
-		} else {
-			searchQuery = fmt.Sprintf(`WHERE p.title LIKE "%s"`, "%"+queryParameters.Search+"%")
+		switch queryParameters.Sort {
+		case "latest":
+			sortQuery = `created_at DESC`
+		case "top":
+			sortQuery = `((likes-dislikes) * 3 + comments * 2) / ((strftime('%s', 'now') - strftime('%s', p.created_at)) / 3600 + 1) DESC`
 		}
-	} else {
-		searchQuery = ""
-	}
 
-	if len(queryParameters.Filter) > 0 {
-		categoryPlaceholders := strings.Repeat("?,", len(queryParameters.Filter)-1) + "?"
+		if queryParameters.Search != "" {
+			if len(queryParameters.Filter) > 0 {
+				searchQuery = fmt.Sprintf(`AND (p.title LIKE "%s")`, "%"+queryParameters.Search+"%")
+			} else {
+				searchQuery = fmt.Sprintf(`WHERE p.title LIKE "%s"`, "%"+queryParameters.Search+"%")
+			}
+		} else {
+			searchQuery = ""
+		}
 
-		query = fmt.Sprintf(`
+		if len(queryParameters.Filter) > 0 {
+			categoryPlaceholders := strings.Repeat("?,", len(queryParameters.Filter)-1) + "?"
+
+			query = fmt.Sprintf(`
 			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
@@ -183,13 +189,13 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 			ORDER BY %s
 			LIMIT ? OFFSET ?`, categoryPlaceholders, searchQuery, sortQuery)
 
-		for _, categoryID := range queryParameters.Filter {
-			params = append(params, categoryID)
-		}
+			for _, categoryID := range queryParameters.Filter {
+				params = append(params, categoryID)
+			}
 
-		params = append(params, len(queryParameters.Filter), queryParameters.Limit, offset)
-	} else {
-		query = fmt.Sprintf(`
+			params = append(params, len(queryParameters.Filter), queryParameters.Limit, offset)
+		} else {
+			query = fmt.Sprintf(`
 			SELECT p.id, p.title, p.content, p.user_id, p.created_at,
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
@@ -199,79 +205,83 @@ func GetAllPosts(db *sql.DB, queryParameters models.UrlParameters) ([]*models.Po
 			ORDER BY %s
 			LIMIT ? OFFSET ?`, searchQuery, sortQuery)
 
-		params = append(params, queryParameters.Limit, offset)
-	}
+			params = append(params, queryParameters.Limit, offset)
+		}
 
-	rows, err := db.Query(query, params...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		post := &models.Post{}
-		err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
+		rows, err := db.Query(query, params...)
 		if err != nil {
-			log.Printf("Error scanning post: %v", err)
+			return nil, err
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			post := &models.Post{}
+			err = rows.Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
+			if err != nil {
+				log.Printf("Error scanning post: %v", err)
+				return nil, err
+			}
+
+			post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
+			if err != nil {
+				log.Printf("Error getting post categoriesIDs: %v", err)
+				return nil, err
+			}
+
+			post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
+			if err != nil {
+				log.Printf("Error getting post categories: %v", err)
+				return nil, err
+			}
+
+			posts = append(posts, post)
+		}
+
+		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 
-		post.CategoriesIDs, err = GetPostCategoriesIDs(db, post.ID)
-		if err != nil {
-			log.Printf("Error getting post categoriesIDs: %v", err)
-			return nil, err
-		}
-
-		post.Categories, err = GetCategoriesByIDs(db, post.CategoriesIDs)
-		if err != nil {
-			log.Printf("Error getting post categories: %v", err)
-			return nil, err
-		}
-
-		posts = append(posts, post)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return posts, nil
+		return posts, nil
+	})
 }
 
 func AssignCategoriesToPost(db *sql.DB, postID int, categoryIDs []int) error {
-	query := `INSERT INTO post_categories (post_id, category_id) VALUES (?,?)`
-	for _, categoryID := range categoryIDs {
-		_, err := db.Exec(query, postID, categoryID)
-		if err != nil {
-			return err
+	return database.ExecuteWithRetry0(db, 3, func() error {
+		for _, categoryID := range categoryIDs {
+			query := `INSERT INTO post_categories (post_id, category_id) VALUES (?, ?)`
+			_, err := db.Exec(query, postID, categoryID)
+			if err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func GetPostCategoriesIDs(db *sql.DB, postID int) ([]int, error) {
-	var categoryIDs []int
-
-	query := `SELECT category_id FROM post_categories WHERE post_id = ?`
-	rows, err := db.Query(query, postID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var categoryID int
-		if err := rows.Scan(&categoryID); err != nil {
+	return database.ExecuteWithRetry(db, 3, func() ([]int, error) {
+		var categoriesIDs []int
+		query := `SELECT category_id FROM post_categories WHERE post_id = ?`
+		rows, err := db.Query(query, postID)
+		if err != nil {
 			return nil, err
 		}
-		categoryIDs = append(categoryIDs, categoryID)
-	}
+		defer rows.Close()
 
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
+		for rows.Next() {
+			var categoryID int
+			if err := rows.Scan(&categoryID); err != nil {
+				return nil, err
+			}
+			categoriesIDs = append(categoriesIDs, categoryID)
+		}
 
-	return categoryIDs, nil
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
+		return categoriesIDs, nil
+	})
 }
 
 func GetPostsCount(db *sql.DB, queryParameters models.UrlParameters) (int, error) {

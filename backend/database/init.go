@@ -5,15 +5,23 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
 func Connect(dbfile string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite3", dbfile)
+	// Using connection string with parameters to handle concurrency better
+	db, err := sql.Open("sqlite3", dbfile+"?_busy_timeout=5000&_journal_mode=WAL&_sync=NORMAL&cache=shared")
 	if err != nil {
 		return nil, err
 	}
+
+	// Set connection pool settings
+	db.SetMaxOpenConns(25) // Limit max open connections
+	db.SetMaxIdleConns(5)  // Keep some connections ready
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(10 * time.Minute)
 
 	err = db.Ping()
 	if err != nil {

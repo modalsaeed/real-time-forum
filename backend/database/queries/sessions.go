@@ -2,6 +2,7 @@ package queries
 
 import (
 	"database/sql"
+	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
 	"time"
 
@@ -9,29 +10,40 @@ import (
 )
 
 func CreateSession(db *sql.DB, userID int, websocketID string) (*models.Session, error) {
-	err := DeleteSessionsByUserID(db, userID)
+	var session *models.Session
+
+	err := database.ExecuteWithRetry0(db, 3, func() error {
+		err := DeleteSessionsByUserID(db, userID)
+		if err != nil {
+			return err
+		}
+
+		sessionID := uuid.New().String()
+		expiresAt := time.Now().Add(24 * time.Hour)
+
+		query := `INSERT INTO sessions (id,user_id,websocket_id,expires_at) VALUES (?,?,?,?)`
+		_, err = db.Exec(query, sessionID, userID, websocketID, expiresAt)
+
+		if err != nil {
+			return err
+		}
+
+		session = &models.Session{
+			ID:           sessionID,
+			UserID:       userID,
+			WebsocketID:  websocketID,
+			LastActivity: time.Now(),
+			ExpiresAt:    expiresAt,
+		}
+
+		return nil
+	})
+
 	if err != nil {
 		return nil, err
 	}
 
-	sessionID := uuid.New().String()
-	expiresAt := time.Now().Add(24 * time.Hour)
-
-	query := `INSERT INTO sessions (id,user_id,websocket_id,expires_at) VALUES (?,?,?,?)`
-	_, err = db.Exec(query, sessionID, userID, websocketID, expiresAt)
-
-	if err != nil {
-		return nil, err
-	}
-
-	return &models.Session{
-		ID:           sessionID,
-		UserID:       userID,
-		WebsocketID:  websocketID,
-		LastActivity: time.Now(),
-		ExpiresAt:    expiresAt,
-	}, nil
-
+	return session, nil
 }
 
 func ValidateSession(db *sql.DB, sessionID string) (*models.Session, error) {

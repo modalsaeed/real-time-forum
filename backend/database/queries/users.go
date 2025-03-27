@@ -3,22 +3,25 @@ package queries
 import (
 	"database/sql"
 	"errors"
+	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
 	"time"
 )
 
 func CreateUser(db *sql.DB, user models.User) error {
-	query := `INSERT INTO users (username, first_name, last_name, password_hash, birthdate, gender,email)
-				VALUES (?,?,?,?,?,?,?)`
+	return database.ExecuteWithRetry0(db, 3, func() error {
+		query := `INSERT INTO users (username, first_name, last_name, password_hash, birthdate, gender,email)
+				  VALUES (?,?,?,?,?,?,?)`
 
-	stmt, err := db.Prepare(query)
-	if err != nil {
+		stmt, err := db.Prepare(query)
+		if err != nil {
+			return err
+		}
+		defer stmt.Close()
+
+		_, err = stmt.Exec(user.Username, user.FirstName, user.LastName, user.PasswordHash, user.Birthdate, user.Gender, user.Email)
 		return err
-	}
-
-	_, err = stmt.Exec(user.Username, user.FirstName, user.LastName, user.PasswordHash, user.Birthdate, user.Gender, user.Email)
-
-	return err
+	})
 }
 
 func GetUserByIdentifier(db *sql.DB, identifier string) (*models.User, error) {
