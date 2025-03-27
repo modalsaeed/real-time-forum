@@ -18,18 +18,25 @@ const routes = {
     viewFunction();
   }
   
-  function updateNavbar(isAuthenticated) {
+  function updateNavbar(isAuthenticated, username = '') {
     const navbar = document.getElementById('navbar');
     if (isAuthenticated) {
         navbar.innerHTML = `
-            <button onclick="loadPage('feed')">Feed</button>
-            <button onclick="loadPage('profile')">Profile</button>
-            <button onclick="logout()">Logout</button>
+            <div class="nav-left">
+                <button onclick="loadPage('feed')">Feed</button>
+                <button onclick="loadPage('profile')">Profile</button>
+            </div>
+            <div class="nav-right">
+                <span class="username-display">${username}</span>
+                <button onclick="logout()">Logout</button>
+            </div>
         `;
     } else {
         navbar.innerHTML = `
-            <button onclick="loadPage('login')">Login</button>
-            <button onclick="loadPage('register')">Register</button>
+            <div class="nav-left">
+                <button onclick="loadPage('login')">Login</button>
+                <button onclick="loadPage('register')">Register</button>
+            </div>
         `;
     }
 }

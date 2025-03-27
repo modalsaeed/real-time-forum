@@ -160,8 +160,8 @@ function loadLoginPage() {
   }
 
   function handleSuccessfulLogin(userData) {
-    // First update the navigation and load the feed page
-    updateNavbar(true);
+    // First update the navigation with username and load the feed page
+    updateNavbar(true, userData.username);
     loadPage('feed');
     
     // Then initialize chat panel after a small delay to ensure DOM is updated
