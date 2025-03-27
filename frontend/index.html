@@ -1,46 +1,38 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Real-Time Forum</title>
-    <link rel="stylesheet" href="css/styles.css">
-    <script src="js/debounce.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/posts.js"></script>
-    <script src="js/chat.js"></script>
-    <script src="js/profile.js"></script>
-    <script defer src="js/app.js"></script>
-    <favicon src="/static/favicon.jpg"></favicon>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Forum</title>
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-    <header>
-        <nav id="navigationMenu">
-            <ul>
-                <li id="login-nav-item"><a href="#login" onclick="navigateTo('login')">Login</a></li>
-                <li id="register-nav-item"><a href="#register" onclick="navigateTo('register')">Register</a></li>
-                <li><a href="#feed" onclick="navigateTo('feed')">Feed</a></li>
-                <li><a href="#chat" onclick="navigateTo('chat')">Chat</a></li>
-                <li><a href="#profile" onclick="navigateTo('profile')">Profile</a></li>
-                <li><a href="#logout" onclick="navigateTo('logout')">Logout</a></li>
-            </ul>
-        </nav>
-    </header>
-    
-    <main>
-        <!-- This is where the content of each section will be dynamically loaded -->
-        <div id="app">
-            <!-- Default content (e.g., login page) will be loaded here -->
-        </div>
-    </main>
-
-    <div id="chat-container">
-        <div id="online-users"></div>
-        <div id="chat-window">
-            <div id="messages-container"></div>
-            <input type="text" id="message-input" placeholder="Type a message...">
-            <button onclick="sendMessage()">Send</button>
-        </div>
+  <!-- Navigation Bar -->
+  <nav id="navbar">
+    <!-- Navigation items injected dynamically -->
+  </nav>
+  <!-- Main Content Area -->
+  <main id="main-content">
+    <!-- Content (login, feed, chat, etc.) will be loaded here -->
+  </main>
+  
+  <!-- Chat Side Panel -->
+  <div id="chat-side-panel" class="chat-side-panel hidden">
+    <div class="users-sidebar">
+      <h3>Online Users</h3>
+      <div id="online-users"></div>
     </div>
+  </div>
+
+  <!-- Order matters! View modules must load first -->
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/categories.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/posts.js"></script>
+  <script src="js/chat.js"></script>
+  <!-- Now load navigation.js which depends on the above view functions -->
+  <script src="js/navigation.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

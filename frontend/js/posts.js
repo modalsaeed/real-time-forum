@@ -1,309 +1,269 @@
-// Debounce utility function
-function debounce(func, wait) {
-    let timeout;
-    return function(...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
-    };
+// posts.js
+
+// Load Feed view (list of posts)
+function loadFeedPage() {
+    const mainContent = document.getElementById('main-content');
+    mainContent.innerHTML = `
+        <h2>Feed</h2>
+        <button id="show-post-form" class="create-post-btn">Create New Post</button>
+        <div id="post-form" style="display: none;">
+            <h3>Create a New Post</h3>
+            <form id="create-post-form">
+                <input type="text" name="title" placeholder="Title" required>
+                <textarea name="content" placeholder="Your post content" required></textarea>
+                <div id="categories-container"></div>
+                <div class="selected-categories" id="selected-categories"></div>
+                <button type="submit">Post</button>
+                <button type="button" id="cancel-post">Cancel</button>
+            </form>
+        </div>
+        <div id="posts-loading">
+            <p>Loading posts...</p>
+            <div class="loading-spinner"></div>
+        </div>
+        <div id="posts-list" style="display: none;"></div>
+    `;
+
+    // Show form and load categories
+    document.getElementById('show-post-form').addEventListener('click', async function() {
+        document.getElementById('post-form').style.display = 'block';
+        this.style.display = 'none';
+        
+        // Load categories
+        await fetchCategories();
+        createCategoryCheckboxes('categories-container');
+        
+        // Add change event listener for category checkboxes
+        const categoriesContainer = document.getElementById('categories-container');
+        categoriesContainer.addEventListener('change', function(e) {
+            if (e.target.type === 'checkbox') {
+                updateSelectedCategories();
+            }
+        });
+    });
+
+    // Function to update selected categories display
+    function updateSelectedCategories() {
+        const selectedCategoriesDiv = document.getElementById('selected-categories');
+        const selectedCheckboxes = document.querySelectorAll('#categories-container input[type="checkbox"]:checked');
+        
+        let html = '<div class="selected-tags">';
+        selectedCheckboxes.forEach(checkbox => {
+            const categoryName = checkbox.nextElementSibling.textContent.trim();
+            html += `
+                <span class="category-tag">
+                    ${categoryName}
+                    <button type="button" class="remove-category" data-category-id="${checkbox.value}">×</button>
+                </span>
+            `;
+        });
+        html += '</div>';
+        
+        selectedCategoriesDiv.innerHTML = selectedCheckboxes.length > 0 ? html : '';
+
+        // Add click handlers for remove buttons
+        document.querySelectorAll('.remove-category').forEach(button => {
+            button.addEventListener('click', function(e) {
+                const categoryId = e.target.dataset.categoryId;
+                const checkbox = document.querySelector(`#category-${categoryId}`);
+                if (checkbox) {
+                    checkbox.checked = false;
+                    updateSelectedCategories();
+                }
+            });
+        });
+    }
+
+    // Cancel button handler
+    document.getElementById('cancel-post').addEventListener('click', function() {
+        document.getElementById('post-form').style.display = 'none';
+        document.getElementById('show-post-form').style.display = 'block';
+    });
+
+    // Create post handler
+    document.getElementById('create-post-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        
+        // Get selected categories
+        const selectedCategories = Array.from(document.querySelectorAll('#categories-container input[type="checkbox"]:checked'))
+            .map(checkbox => parseInt(checkbox.value));
+
+        const postData = {
+            title: formData.get('title'),
+            content: formData.get('content'),
+            categories: selectedCategories
+        };
+
+        fetch('/api/posts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(postData)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.status === 'success') {
+                e.target.reset();
+                document.getElementById('post-form').style.display = 'none';
+                document.getElementById('show-post-form').style.display = 'block';
+                document.getElementById('selected-categories').innerHTML = '';
+                fetchPosts();
+            } else {
+              console.log('Error creating post: ' + result.message);
+            }
+        })
+        .catch(error => console.error('Error:', error));
+    });
+
+    // Improved fetchPosts with loading state
+    fetchPosts();
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const API_BASE_URL = "http://localhost:8080/api/";
-
-    async function fetchPosts(query = "") {
-        const token = sessionStorage.getItem("token");
-        try {
-            console.log(`Fetching posts with query: ${query}`);
-            const response = await fetch(`${API_BASE_URL}posts?search=${query}`, {
-                method: "GET",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to fetch posts");
+function fetchPosts() {
+    const loadingElement = document.getElementById('posts-loading');
+    const postsListElement = document.getElementById('posts-list');
+    
+    loadingElement.style.display = 'block';
+    postsListElement.style.display = 'none';
+    
+    fetch('/api/posts')
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success' && data.data && Array.isArray(data.data.posts)) {
+                displayPosts(data.data.posts);
+            } else {
+                throw new Error('Invalid data format received from server');
             }
-
-            const result = await response.json();
-            const posts = result.data;
-            displayPosts(posts);
-        } catch (error) {
-            console.error("Fetch posts error:", error);
-        }
-    }
-
-    function displayPosts(posts) {
-        const postsContainer = document.getElementById("posts-container");
-        postsContainer.innerHTML = "";
-
-        posts.forEach(post => {
-            const postElement = document.createElement("div");
-            postElement.className = "post";
-            postElement.innerHTML = `
-                <h3>${post.title}</h3>
-                <p>${post.content}</p>
-                <p><strong>Author:</strong> ${post.user_id}</p>
-                <p><strong>Created At:</strong> ${new Date(post.created_at).toLocaleString()}</p>
-                <button onclick="fetchComments(${post.id})">View Comments</button>
-                <div id="comments-container-${post.id}" class="comments-container"></div>
-            `;
-            postsContainer.appendChild(postElement);
+        })
+        .catch(error => {
+            console.error('Error fetching posts:', error);
+            postsListElement.innerHTML = '<p class="error">Failed to load posts. Please try again later.</p>';
+        })
+        .finally(() => {
+            loadingElement.style.display = 'none';
+            postsListElement.style.display = 'block';
         });
+}
+
+function displayPosts(posts) {
+    const postsList = document.getElementById('posts-list');
+    postsList.innerHTML = '';
+
+    if (!Array.isArray(posts) || posts.length === 0) {
+        postsList.innerHTML = '<p>No posts found.</p>';
+        return;
     }
 
-    async function fetchComments(postId) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}posts/${postId}/comments`, {
-                method: "GET",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
+    posts.forEach(post => {
+        const postElement = document.createElement('div');
+        postElement.className = 'post';
+        
+        // Create categories HTML if categories exist
+        const categoriesHtml = post.Categories ? `
+            <div class="post-categories">
+                ${post.Categories.map(cat => `
+                    <span class="category-tag">${cat.name}</span>
+                `).join('')}
+            </div>
+        ` : '';
 
-            if (!response.ok) {
-                throw new Error("Failed to fetch comments");
-            }
+        const createdDate = new Date(post.created_at).toLocaleString();
+        
+        postElement.innerHTML = `
+            <h3>${post.title}</h3>
+            <p>${post.content}</p>
+            ${categoriesHtml}
+            <div class="post-meta">
+                <span>Posted: ${createdDate}</span>
+                <span>👍 ${post.Likes}</span>
+                <span>👎 ${post.Dislikes}</span>
+                <span>💬 ${post.Comments}</span>
+            </div>
+            <button onclick="loadPostDetails(${post.id})">View Comments</button>
+        `;
+        postsList.appendChild(postElement);
+    });
+}
 
-            const comments = await response.json();
-            displayComments(postId, comments);
-        } catch (error) {
-            console.error("Fetch comments error:", error);
-        }
-    }
+// Load a specific post's details and comments.
+function loadPostDetails(postId) {
+    const mainContent = document.getElementById('main-content');
+    mainContent.innerHTML = `
+      <div id="post-details"></div>
+      <div id="comments-section">
+        <h3>Comments</h3>
+        <form id="comment-form">
+          <textarea name="comment" placeholder="Your comment" required></textarea>
+          <button type="submit">Comment</button>
+        </form>
+        <div id="comments-list"></div>
+      </div>
+      <button onclick="loadPage('feed')">Back to Feed</button>
+    `;
 
-    function displayComments(postId, comments) {
-        const commentsContainer = document.getElementById(`comments-container-${postId}`);
-        commentsContainer.innerHTML = "";
+    // Fetch and display the post.
+    fetch('/api/posts/' + postId)
+      .then(response => response.json())
+      .then(post => {
+        document.getElementById('post-details').innerHTML = `
+          <h3>${post.title}</h3>
+          <p>${post.content}</p>
+        `;
+      })
+      .catch(error => console.error('Error fetching post:', error));
 
-        comments.forEach(comment => {
-            const commentElement = document.createElement("div");
-            commentElement.className = "comment";
-            commentElement.innerHTML = `
-                <p>${comment.content}</p>
-                <p><strong>Author:</strong> ${comment.user_id}</p>
-                <p><strong>Created At:</strong> ${new Date(comment.created_at).toLocaleString()}</p>
-            `;
-            commentsContainer.appendChild(commentElement);
-        });
-    }
+    // Load comments.
+    loadComments(postId);
 
-    async function createPost(event) {
-        event.preventDefault();
-        const token = sessionStorage.getItem("token");
-        if (!token) {
-            alert("You need to be logged in to create a post.");
-            navigateTo("login");
-            return;
-        }
+    // Handle new comment submission.
+    document.getElementById('comment-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const commentText = e.target.comment.value;
+      fetch(`/api/posts/${postId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: commentText })
+      })
+        .then(response => response.json())
+        .then(result => {
+          if (result.success) {
+            loadComments(postId);
+            e.target.comment.value = '';
+          } else {
+            console.log('Error adding comment: ' + result.message);
+          }
+        })
+        .catch(error => console.error('Error:', error));
+    });
+}
 
-        const title = document.getElementById("post-title").value;
-        const content = document.getElementById("post-content").value;
-        const categoriesSelect = document.getElementById("post-categories");
-        const categories = Array.from(categoriesSelect.selectedOptions).map(option => option.value);
+// Fetch comments for a given post.
+function loadComments(postId) {
+    fetch(`/api/posts/${postId}/comments?page=1&limit=10`)
+      .then(response => response.json())
+      .then(comments => {
+        displayComments(comments);
+      })
+      .catch(error => console.error('Error fetching comments:', error));
+}
 
-        try {
-            const response = await fetch(`${API_BASE_URL}posts`, {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${token}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ title, content, categories })
-            });
+function displayComments(comments) {
+    const commentsList = document.getElementById('comments-list');
+    commentsList.innerHTML = '';
 
-            if (response.status === 401) {
-                alert("Session expired. Please log in again.");
-                navigateTo("login");
-                return;
-            }
+    comments.forEach(comment => {
+      const commentElement = document.createElement('div');
+      commentElement.className = 'comment';
+      commentElement.innerHTML = `
+        <p><strong>${comment.user.nickname}</strong> (${new Date(comment.createdAt).toLocaleString()}):</p>
+        <p>${comment.content}</p>
+      `;
+      commentsList.appendChild(commentElement);
+    });
+}
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                console.error("Error details:", errorData);
-                throw new Error("Failed to create post");
-            }
-
-            navigateTo("feed");
-        } catch (error) {
-            console.error("Create post error:", error);
-        }
-    }
-
-    async function editPost(postId, title, content) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}posts/${postId}`, {
-                method: "PUT",
-                headers: {
-                    "Authorization": `Bearer ${token}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ title, content })
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to edit post");
-            }
-
-            fetchPosts();
-        } catch (error) {
-            console.error("Edit post error:", error);
-        }
-    }
-
-    async function deletePost(postId) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}posts/${postId}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to delete post");
-            }
-
-            fetchPosts();
-        } catch (error) {
-            console.error("Delete post error:", error);
-        }
-    }
-
-    async function fetchCategories() {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}categories`, {
-                method: "GET",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to fetch categories");
-            }
-
-            const categories = await response.json();
-            displayCategories(categories);
-        } catch (error) {
-            console.error("Fetch categories error:", error);
-        }
-    }
-
-    function displayCategories(categories) {
-        const categoriesSelect = document.getElementById("post-categories");
-        categoriesSelect.innerHTML = categories.map(category => `
-            <option value="${category.id}">${category.name}</option>
-        `).join('');
-    }
-
-    async function createCategory(name) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}categories`, {
-                method: "POST",
-                headers: {
-                    "Authorization": `Bearer ${token}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ name })
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to create category");
-            }
-
-            fetchCategories();
-        } catch (error) {
-            console.error("Create category error:", error);
-        }
-    }
-
-    async function editCategory(categoryId, name) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}categories/${categoryId}`, {
-                method: "PUT",
-                headers: {
-                    "Authorization": `Bearer ${token}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ name })
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to edit category");
-            }
-
-            fetchCategories();
-        } catch (error) {
-            console.error("Edit category error:", error);
-        }
-    }
-
-    async function deleteCategory(categoryId) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}categories/${categoryId}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to delete category");
-            }
-
-            fetchCategories();
-        } catch (error) {
-            console.error("Delete category error:", error);
-        }
-    }
-
-    async function fetchPostsByCategory(categoryId) {
-        const token = sessionStorage.getItem("token");
-        try {
-            const response = await fetch(`${API_BASE_URL}categories/${categoryId}`, {
-                method: "GET",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to fetch posts by category");
-            }
-
-            const result = await response.json();
-            const posts = result.data; // Access the data property
-            console.log("Fetched posts by category:", posts); // Log the fetched posts
-            displayPosts(posts);
-        } catch (error) {
-            console.error("Fetch posts by category error:", error);
-        }
-    }
-
-    function searchPosts() {
-        const query = document.getElementById("search-bar").value;
-        fetchPosts(query);
-    }
-
-    // Wrap the searchPosts function with debounce
-    const debouncedSearchPosts = debounce(searchPosts, 1000);
-    window.debouncedSearchPosts = debouncedSearchPosts;
-
-    function filterByCategory() {
-        const categoryId = document.getElementById("category-dropdown").value;
-        if (categoryId) {
-            fetchPostsByCategory(categoryId);
-        } else {
-            fetchPosts();
-        }
-    }
-
-    window.fetchPosts = fetchPosts;
-    window.fetchComments = fetchComments;
-    window.createPost = createPost;
-    window.editPost = editPost;
-    window.deletePost = deletePost;
-    window.fetchCategories = fetchCategories;
-    window.createCategory = createCategory;
-    window.editCategory = editCategory;
-    window.deleteCategory = deleteCategory;
-    window.fetchPostsByCategory = fetchPostsByCategory;
-    window.searchPosts = searchPosts;
-    window.filterByCategory = filterByCategory;
-});
+// Expose post functions globally.
+window.loadFeedPage = loadFeedPage;
+window.loadPostDetails = loadPostDetails;
