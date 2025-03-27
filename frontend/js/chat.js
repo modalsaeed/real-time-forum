@@ -1,14 +1,19 @@
-// chat.js
-
 let chatSocket;
 let userListTimeout;
 const USER_LIST_TIMEOUT = 5000; // 5 seconds timeout
 
 // Initialize the WebSocket connection when user logs in
-function initChatSocket() {
+async function initChatSocket() {
+  // Get current user ID first
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    console.error('Failed to initialize chat - could not get user ID');
+    return;
+  }
+
   chatSocket = new WebSocket('ws://localhost:8080/api/chat');
 
-  chatSocket.onopen = function() {
+  chatSocket.onopen = function () {
     console.log('Chat WebSocket connection established.');
     // Set timeout to check if user list is received
     userListTimeout = setTimeout(() => {
@@ -16,10 +21,10 @@ function initChatSocket() {
     }, USER_LIST_TIMEOUT);
   };
 
-  chatSocket.onmessage = function(event) {
+  chatSocket.onmessage = function (event) {
     const data = JSON.parse(event.data);
-    
-    switch(data.type) {
+
+    switch (data.type) {
       case 'user_list_response':
         clearTimeout(userListTimeout);
         const users = JSON.parse(data.content);
@@ -34,11 +39,11 @@ function initChatSocket() {
     }
   };
 
-  chatSocket.onerror = function(error) {
+  chatSocket.onerror = function (error) {
     console.error('WebSocket error:', error);
   };
 
-  chatSocket.onclose = function() {
+  chatSocket.onclose = function () {
     console.log('WebSocket connection closed.');
   };
 }
@@ -54,17 +59,33 @@ function displayChatMessage(data) {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
+// Request user list
 function requestUserList() {
   if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
     chatSocket.send(JSON.stringify({ type: 'user_list_request' }));
   }
 }
 
-function updateUserList(users) {
+// Update the online user list
+async function updateUserList(users) {
   const userListContainer = document.getElementById('online-users');
   userListContainer.innerHTML = '';
-  
+
+  // Wait for current user ID to be retrieved properly
+  const currentUserId = await getCurrentUserId();
+  if (!currentUserId) {
+    console.error("Could not retrieve current user ID.");
+    return;
+  }
+
   users.forEach(userData => {
+    console.log("Filtering user ID:", userData.user.id, "against current ID:", currentUserId);
+
+    // Ensure types match and filter out the current user
+    if (parseInt(userData.user.id) === parseInt(currentUserId)) {
+      return;
+    }
+
     const user = {
       id: userData.user.id,
       username: userData.user.username,
@@ -74,9 +95,8 @@ function updateUserList(users) {
 
     const userElement = document.createElement('div');
     userElement.className = `user-item ${user.status}`;
-    // Store user ID as a data attribute
     userElement.dataset.userId = user.id;
-    
+
     userElement.innerHTML = `
       <img src="/api/users/${user.id}/avatar" alt="${user.username}" class="user-avatar">
       <div class="user-info">
@@ -85,23 +105,23 @@ function updateUserList(users) {
       </div>
       <span class="status-indicator"></span>
     `;
-    
+
     userElement.addEventListener('click', () => openPrivateChat(user));
     userListContainer.appendChild(userElement);
   });
 }
 
-// Update the chat window positioning
+// Open a private chat window
 function openPrivateChat(user) {
-  let chatWindow = document.querySelector(`.private-chat-${user.id}`); // Changed to use ID instead of username
-  
+  let chatWindow = document.querySelector(`.private-chat-${user.id}`);
+
   if (!chatWindow) {
     chatWindow = document.createElement('div');
-    chatWindow.className = `private-chat private-chat-${user.id}`; // Changed to use ID instead of username
-    chatWindow.dataset.userId = user.id; // Store user ID in the chat window
-    
+    chatWindow.className = `private-chat private-chat-${user.id}`;
+    chatWindow.dataset.userId = user.id;
+
     chatWindow.style.right = '270px'; // Position next to side panel
-    
+
     chatWindow.innerHTML = `
       <div class="chat-header">
         <img src="/api/users/${user.id}/avatar" alt="${user.username}" class="user-avatar">
@@ -117,19 +137,19 @@ function openPrivateChat(user) {
         <button type="submit">Send</button>
       </form>
     `;
-    
+
     document.body.appendChild(chatWindow);
-    
+
     // Add event listener for the private chat form
     chatWindow.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
       const input = e.target.querySelector('input');
       const message = input.value;
-      
+
       if (message.trim() && chatSocket && chatSocket.readyState === WebSocket.OPEN) {
         chatSocket.send(JSON.stringify({
           type: 'private_message',
-          sender_id: getCurrentUserId(), // You'll need to implement this function
+          sender_id: getCurrentUserId(),
           receiver_id: user.id,
           message: message
         }));
@@ -137,10 +157,11 @@ function openPrivateChat(user) {
       }
     });
   }
-  
+
   chatWindow.style.display = 'block';
 }
 
+// Close a private chat window
 function closePrivateChat(userId) {
   const chatWindow = document.querySelector(`.private-chat-${userId}`);
   if (chatWindow) {
@@ -148,46 +169,55 @@ function closePrivateChat(userId) {
   }
 }
 
-// Helper function to get current user's ID (you'll need to implement this)
-function getCurrentUserId() {
-  // This should return the logged-in user's ID
-  // You might want to store this in localStorage or as a global variable when the user logs in
-  return localStorage.getItem('currentUserId');
+// Fetch the current user's ID from the backend
+async function getCurrentUserId() {
+  try {
+    const response = await fetch('/api/users/me');
+    const data = await response.json();
+
+    if (data.status === 'success') {
+      return data.data.id;
+    } else {
+      console.error('Failed to get current user ID');
+      return null;
+    }
+  } catch (error) {
+    console.error('Error fetching current user ID:', error);
+    return null;
+  }
 }
 
-// Add these new functions:
+// Handle status updates from WebSocket
 function handleStatusUpdate(data) {
-    const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
-    
-    if (!userElement) {
-        // User not found in list, request updated user list
-        requestUserList();
-        return;
-    }
+  const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
 
-    // Update status indicator
-    updateUserStatus(userElement, data.content);
+  if (!userElement) {
+    // User not found in list, request updated user list
+    requestUserList();
+    return;
+  }
 
-    // If there's an open chat window with this user, update its status too
-    const chatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
-    if (chatWindow) {
-        const statusSpan = chatWindow.querySelector('.status');
-        if (statusSpan) {
-            statusSpan.className = `status ${data.content}`;
-            statusSpan.textContent = data.content;
-        }
+  // Update status indicator
+  updateUserStatus(userElement, data.content);
+
+  // If there's an open chat window with this user, update its status too
+  const chatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
+  if (chatWindow) {
+    const statusSpan = chatWindow.querySelector('.status');
+    if (statusSpan) {
+      statusSpan.className = `status ${data.content}`;
+      statusSpan.textContent = data.content;
     }
+  }
 }
 
+// Update user status visually
 function updateUserStatus(userElement, status) {
-    // Remove old status
-    userElement.classList.remove('online', 'offline');
-    // Add new status
-    userElement.classList.add(status);
-    
-    // Update status indicator if it exists
-    const statusIndicator = userElement.querySelector('.status-indicator');
-    if (statusIndicator) {
-        statusIndicator.className = `status-indicator ${status}`;
-    }
+  userElement.classList.remove('online', 'offline');
+  userElement.classList.add(status);
+
+  const statusIndicator = userElement.querySelector('.status-indicator');
+  if (statusIndicator) {
+    statusIndicator.className = `status-indicator ${status}`;
+  }
 }
