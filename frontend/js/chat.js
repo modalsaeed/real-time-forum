@@ -191,7 +191,7 @@ async function updateUserList(users) {
     userElement.dataset.userId = userData.user.id;
 
     userElement.innerHTML = `
-      <img src="/user.png" alt="${userData.user.username}" class="user-avatar">
+      <img src="${userData.user.image_path}" alt="${userData.user.username}" class="user-avatar">
       <div class="user-info">
         <span class="username">${userData.user.username}</span>
         ${userData.unread_count > 0 ? `<span class="unread-count">${userData.unread_count}</span>` : ''}
