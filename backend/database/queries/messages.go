@@ -123,3 +123,19 @@ func GetUnreadMessagesCount(db *sql.DB, userID int) (int, error) {
 
 	return count, nil
 }
+
+func GetTotalMessageCount(db *sql.DB, userID, otherUserID int) (int, error) {
+	query := `
+        SELECT COUNT(*) FROM messages 
+        WHERE (sender_id = ? AND receiver_id = ?) 
+        OR (sender_id = ? AND receiver_id = ?)
+    `
+
+	var count int
+	err := db.QueryRow(query, userID, otherUserID, otherUserID, userID).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
