@@ -13,18 +13,6 @@ async function initChatSocket() {
 
   chatSocket = new WebSocket('ws://localhost:8080/api/chat');
 
-  chatSocket.onopen = function () {
-    console.log('Chat WebSocket connection established.');
-    chatSocket.send(JSON.stringify({
-      type: 'status_update',
-      content: 'online',
-      sender_id: userId
-    }));
-
-    requestUserList();
-    setInterval(requestUserList, 30000); // Refresh user list every 30s
-  };
-
   chatSocket.onmessage = async function (event) {
     const data = JSON.parse(event.data);
     console.log('Received message:', data);
