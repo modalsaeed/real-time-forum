@@ -599,3 +599,26 @@ h2 {
     color: #ff0000;
     font-style: italic;
 }
+
+#navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+}
+
+.nav-left {
+    display: flex;
+    gap: 10px;
+}
+
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.username-display {
+    font-weight: bold;
+    margin-right: 10px;
+}
