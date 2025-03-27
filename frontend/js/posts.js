@@ -398,19 +398,30 @@ function loadComments(postId) {
         });
 }
 
-function displayComments(comments) {
+async function displayComments(comments, pagination) {
     const commentsList = document.getElementById('comments-list');
     commentsList.innerHTML = '';
 
-    comments.forEach(comment => {
-      const commentElement = document.createElement('div');
-      commentElement.className = 'comment';
-      commentElement.innerHTML = `
-        <p><strong>${comment.user.nickname}</strong> (${new Date(comment.createdAt).toLocaleString()}):</p>
-        <p>${comment.content}</p>
-      `;
-      commentsList.appendChild(commentElement);
-    });
+    if (!comments || comments.length === 0) {
+        commentsList.innerHTML = '<p class="no-comments">No comments yet. Be the first to comment!</p>';
+        return;
+    }
+
+    const fragment = document.createDocumentFragment();
+
+    // Create and append each comment
+    for (const comment of comments) {
+        const commentElement = await createCommentElement(comment, pagination.reply_limit);
+        fragment.appendChild(commentElement);
+    }
+
+    // Add pagination controls if needed
+    if (pagination.total_pages > 1) {
+        const paginationControl = createPaginationControl(pagination);
+        fragment.appendChild(paginationControl);
+    }
+
+    commentsList.appendChild(fragment);
 }
 
 // Expose post functions globally.
