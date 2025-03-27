@@ -658,3 +658,15 @@ h2 {
 .author-name:hover, .author-profile-image:hover {
     text-decoration: underline;
 }
+
+.post-title {
+    cursor: pointer;
+    color: #0066cc;
+    margin-top: 5px;
+    margin-bottom: 8px;
+}
+
+.post-title:hover {
+    text-decoration: underline;
+    color: #004c99;
+}

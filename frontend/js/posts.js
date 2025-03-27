@@ -181,7 +181,7 @@ function displayPosts(posts) {
         
         postElement.innerHTML = `
             ${userInfoPlaceholder}
-            <h3>${post.title}</h3>
+            <h3 class="post-title" onclick="loadPostDetails(${post.id})">${post.title}</h3>
             <p>${post.content}</p>
             ${categoriesHtml}
             <div class="post-meta">
@@ -190,7 +190,6 @@ function displayPosts(posts) {
                 <span>👎 ${post.Dislikes}</span>
                 <span>💬 ${post.Comments}</span>
             </div>
-            <button onclick="loadPostDetails(${post.id})">View Comments</button>
         `;
         postsList.appendChild(postElement);
         
