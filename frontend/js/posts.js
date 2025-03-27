@@ -310,6 +310,68 @@ function loadPostDetails(postId) {
     });
 }
 
+async function displayPostDetail(post) {
+    const postDetails = document.getElementById('post-details');
+    
+    // Create categories HTML if categories exist
+    const categoriesHtml = post.Categories && post.Categories.length > 0 ? `
+        <div class="post-categories">
+            ${post.Categories.map(cat => `
+                <span class="category-tag">${cat.name}</span>
+            `).join('')}
+        </div>
+    ` : '';
+    
+    const createdDate = new Date(post.created_at).toLocaleString();
+    
+    // Add placeholder for author info
+    const authorPlaceholder = `<div class="post-author" id="post-author-detail-${post.id}">
+        <div class="author-image-placeholder"></div>
+        <span>Loading user...</span>
+    </div>`;
+    
+    postDetails.innerHTML = `
+        <div class="post-detail">
+            ${authorPlaceholder}
+            <h2 class="post-title">${post.title}</h2>
+            <div class="post-content">${post.content}</div>
+            ${categoriesHtml}
+            <div class="post-meta">
+                <span>Posted: ${createdDate}</span>
+                <div class="post-actions">
+                    <button class="action-btn like-btn" id="like-post-${post.id}">
+                        <span class="like-icon">👍</span> <span class="like-count">${post.Likes}</span>
+                    </button>
+                    <button class="action-btn dislike-btn" id="dislike-post-${post.id}">
+                        <span class="dislike-icon">👎</span> <span class="dislike-count">${post.Dislikes}</span>
+                    </button>
+                    <span class="comment-count">💬 ${post.Comments}</span>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('post-loading').style.display = 'none';
+    postDetails.style.display = 'block';
+    document.getElementById('comments-section').style.display = 'block';
+    
+    // Load author information
+    try {
+        await loadPostAuthorInfo(`detail-${post.id}`, post.user_id);
+    } catch (error) {
+        console.error('Error loading post author:', error);
+    }
+    
+    // Add event listeners for like/dislike buttons
+    document.getElementById(`like-post-${post.id}`).addEventListener('click', () => {
+        likePost(post.id, 'like');
+    });
+    
+    document.getElementById(`dislike-post-${post.id}`).addEventListener('click', () => {
+        likePost(post.id, 'dislike');
+    });
+}
+
 // Fetch comments for a given post.
 function loadComments(postId) {
     fetch(`/api/posts/${postId}/comments?page=1&limit=10`)
