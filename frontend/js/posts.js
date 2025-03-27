@@ -374,12 +374,28 @@ async function displayPostDetail(post) {
 
 // Fetch comments for a given post.
 function loadComments(postId) {
-    fetch(`/api/posts/${postId}/comments?page=1&limit=10`)
-      .then(response => response.json())
-      .then(comments => {
-        displayComments(comments);
-      })
-      .catch(error => console.error('Error fetching comments:', error));
+    const commentsLoading = document.getElementById('comments-loading');
+    const commentsList = document.getElementById('comments-list');
+    
+    commentsLoading.style.display = 'block';
+    
+    fetch(`/api/posts/${postId}/comments`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.status === 'success' && result.data && result.data.comments) {
+                console.log(result.data.comments);
+                displayComments(result.data.comments, result.data.pagination);
+            } else {
+                throw new Error('Invalid comment data format received');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching comments:', error);
+            commentsList.innerHTML = '<p class="error">Failed to load comments. Please try again later.</p>';
+        })
+        .finally(() => {
+            commentsLoading.style.display = 'none';
+        });
 }
 
 function displayComments(comments) {
