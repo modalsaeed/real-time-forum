@@ -3,9 +3,10 @@ package queries
 import (
 	"database/sql"
 	"errors"
+	"time"
+
 	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
-	"time"
 )
 
 func CreateUser(db *sql.DB, user models.User) error {
@@ -34,7 +35,6 @@ func GetUserByIdentifier(db *sql.DB, identifier string) (*models.User, error) {
 		&user.ID, &user.Username, &user.Email, &user.FirstName, &user.LastName,
 		&user.PasswordHash, &user.Birthdate, &user.Gender, &user.JoinDate, &user.ImagePath,
 	)
-
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -55,7 +55,6 @@ func GetUserByID(db *sql.DB, userID int) (*models.User, error) {
 	err := db.QueryRow(query, userID).Scan(
 		&user.ID, &user.Username, &user.Email, &user.FirstName, &user.LastName,
 		&user.Gender, &user.Birthdate, &user.JoinDate, &user.ImagePath)
-
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -85,7 +84,7 @@ func DeleteUser(db *sql.DB, userID int) error {
 }
 
 func GetAllUsers(db *sql.DB) ([]*models.User, error) {
-	query := `SELECT id, username, email, join_date FROM users`
+	query := `SELECT id, username, email, join_date, image_path FROM users`
 	rows, err := db.Query(query)
 	if err != nil {
 		return nil, err
@@ -95,7 +94,7 @@ func GetAllUsers(db *sql.DB) ([]*models.User, error) {
 	var users []*models.User
 	for rows.Next() {
 		user := &models.User{}
-		if err := rows.Scan(&user.ID, &user.Username, &user.Email, &user.JoinDate); err != nil {
+		if err := rows.Scan(&user.ID, &user.Username, &user.Email, &user.JoinDate, &user.ImagePath); err != nil {
 			return nil, err
 		}
 		users = append(users, user)

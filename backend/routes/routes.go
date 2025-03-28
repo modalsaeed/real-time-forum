@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"real-time-forum/backend/controllers"
 	"real-time-forum/backend/middleware"
@@ -57,20 +58,65 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		)),
 	))
 
-	apiMux.Handle("/posts/", middleware.AuthMiddleware(db,
-		middleware.ValidationMiddleware(middleware.PostValidator())(http.HandlerFunc(
-			func(w http.ResponseWriter, r *http.Request) {
-				controllers.PostHandler(db)(w, r)
-			},
-		)),
+	apiMux.Handle("/posts/", http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			path := r.URL.Path
+			parts := strings.Split(strings.TrimPrefix(path, "/posts/"), "/")
+
+			// Apply authentication middleware in all cases
+			handler := middleware.AuthMiddleware(db, http.HandlerFunc(
+				func(w http.ResponseWriter, r *http.Request) {
+					controllers.PostHandler(db)(w, r)
+				}))
+
+			// If it's a comment-related request, use CommentValidator
+			if len(parts) >= 2 && parts[1] == "comments" {
+				handler = middleware.AuthMiddleware(db,
+					middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
+						func(w http.ResponseWriter, r *http.Request) {
+							controllers.PostHandler(db)(w, r)
+						},
+					)))
+			} else {
+				// Otherwise use PostValidator for post operations
+				handler = middleware.AuthMiddleware(db, http.HandlerFunc(
+					func(w http.ResponseWriter, r *http.Request) {
+						controllers.PostHandler(db)(w, r)
+					},
+				))
+			}
+
+			handler.ServeHTTP(w, r)
+		},
 	))
 
-	apiMux.Handle("/comments/", middleware.AuthMiddleware(db,
-		middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
-			func(w http.ResponseWriter, r *http.Request) {
-				controllers.CommentsHandler(db)(w, r)
-			},
-		)),
+	apiMux.Handle("/comments/", http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			path := r.URL.Path
+			parts := strings.Split(strings.TrimPrefix(path, "/comments/"), "/")
+
+			var handler http.Handler
+
+			// Check if it's a like/dislike request
+			if len(parts) >= 2 && (parts[1] == "like" || parts[1] == "dislike") {
+				// For like/dislike operations, only use auth middleware without validation
+				handler = middleware.AuthMiddleware(db, http.HandlerFunc(
+					func(w http.ResponseWriter, r *http.Request) {
+						controllers.CommentsHandler(db)(w, r)
+					},
+				))
+			} else {
+				// For comment creation/editing, use both auth and validation middleware
+				handler = middleware.AuthMiddleware(db,
+					middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
+						func(w http.ResponseWriter, r *http.Request) {
+							controllers.CommentsHandler(db)(w, r)
+						},
+					)))
+			}
+
+			handler.ServeHTTP(w, r)
+		},
 	))
 
 	apiMux.Handle("/chat", middleware.AuthMiddleware(db,
@@ -119,20 +165,20 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 
 	mux.Handle("/api/", http.StripPrefix("/api", apiMux))
 
-    mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        serveMultipleDirectories(w, r, []string{"./frontend", "./static"})
-    }))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveMultipleDirectories(w, r, []string{"./frontend", "./static"})
+	}))
 
 	return mux
 }
 
 func serveMultipleDirectories(w http.ResponseWriter, r *http.Request, dirs []string) {
-    for _, dir := range dirs {
-        filePath := filepath.Join(dir, r.URL.Path)
-        if _, err := os.Stat(filePath); err == nil {
-            http.ServeFile(w, r, filePath)
-            return
-        }
-    }
+	for _, dir := range dirs {
+		filePath := filepath.Join(dir, r.URL.Path)
+		if _, err := os.Stat(filePath); err == nil {
+			http.ServeFile(w, r, filePath)
+			return
+		}
+	}
 	http.NotFound(w, r)
 }

@@ -4,9 +4,10 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
+
 	"real-time-forum/backend/database"
 	"real-time-forum/backend/database/models"
-	"strings"
 )
 
 func CreatePost(db *sql.DB, post models.Post) error {
@@ -69,7 +70,6 @@ func LikePost(db *sql.DB, postID, userID int) error {
 	default:
 		return nil
 	}
-
 }
 
 func DislikePost(db *sql.DB, postID, userID int) error {
@@ -123,12 +123,13 @@ func UpdatePostLikeStatus(db *sql.DB, postID, userID, status int) error {
 func GetPost(db *sql.DB, postID int) (*models.Post, error) {
 	query := `SELECT id, title, content, user_id, created_at,
 				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = 1) AS likes,
-				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes
+				(SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = p.id AND status = -1) AS dislikes,
+				(SELECT COUNT(*) FROM comments WHERE post_id = p.id) AS comments
 			 FROM posts p 
 			 WHERE id = ?`
 	var post models.Post
 
-	err := db.QueryRow(query, postID).Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes)
+	err := db.QueryRow(query, postID).Scan(&post.ID, &post.Title, &post.Content, &post.UserID, &post.CreatedAt, &post.Likes, &post.Dislikes, &post.Comments)
 	if err != nil {
 		return nil, err
 	}
@@ -326,4 +327,24 @@ func GetPostsCount(db *sql.DB, queryParameters models.UrlParameters) (int, error
 	}
 
 	return totalPosts, nil
+}
+
+func GetPostLikesCount(db *sql.DB, postID int) (int, int, error) {
+	var likes, dislikes int
+
+	// Get likes count
+	likesQuery := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = 1`
+	err := db.QueryRow(likesQuery, postID).Scan(&likes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	// Get dislikes count
+	dislikesQuery := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = -1`
+	err = db.QueryRow(dislikesQuery, postID).Scan(&dislikes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return likes, dislikes, nil
 }

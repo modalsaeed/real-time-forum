@@ -4,12 +4,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
+
 	"real-time-forum/backend/database/models"
 	"real-time-forum/backend/database/queries"
 	"real-time-forum/backend/middleware"
 	"real-time-forum/backend/utils"
-	"strconv"
-	"strings"
 )
 
 type CommentRequest struct {
@@ -26,11 +27,11 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 	var request CommentRequest
 	err := json.NewDecoder(r.Body).Decode(&request)
 	if err != nil {
-		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format"+err.Error())
+		utils.RespondWithError(w, http.StatusBadRequest, "Invalid request format: "+err.Error())
 		return
 	}
 
-	UserID, err := middleware.GetUserIDFromCookie(db, r)
+	userID, err := middleware.GetUserIDFromCookie(db, r)
 	if err != nil {
 		utils.RespondWithError(w, http.StatusUnauthorized, "Failed to get user ID: "+err.Error())
 		return
@@ -39,7 +40,7 @@ func createComment(w http.ResponseWriter, r *http.Request, db *sql.DB, postID in
 	comment := models.Comment{
 		Content:         &request.Content,
 		PostID:          &postID,
-		UserID:          &UserID,
+		UserID:          &userID,
 		ParentCommentID: request.ParentCommentID,
 	}
 
@@ -64,6 +65,28 @@ func getPostComments(w http.ResponseWriter, r *http.Request, db *sql.DB, postID 
 	if err != nil {
 		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get first level comments: "+err.Error())
 		return
+	}
+
+	// Add user like status if user is logged in
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err == nil { // Only if user is logged in
+		for i, comment := range comments {
+			// For main comments
+			userLikeStatus, err := queries.GetCommentLikeStatus(db, *comment.ID, userID)
+			if err == nil {
+				comments[i].UserLikeStatus = userLikeStatus
+			}
+
+			// For replies
+			for j, reply := range comment.Replies {
+				if reply.ID != nil {
+					replyLikeStatus, err := queries.GetCommentLikeStatus(db, *reply.ID, userID)
+					if err == nil {
+						comments[i].Replies[j].UserLikeStatus = replyLikeStatus
+					}
+				}
+			}
+		}
 	}
 
 	totalComments, err := queries.GetCommentsCount(db, postID)
@@ -213,6 +236,17 @@ func getCommentReplies(w http.ResponseWriter, r *http.Request, db *sql.DB, comme
 		return
 	}
 
+	// Add user like status if user is logged in
+	userID, err := middleware.GetUserIDFromCookie(db, r)
+	if err == nil { // Only if user is logged in
+		for i, reply := range replies {
+			userLikeStatus, err := queries.GetCommentLikeStatus(db, *reply.ID, userID)
+			if err == nil {
+				replies[i].UserLikeStatus = userLikeStatus
+			}
+		}
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, replies)
 }
 
@@ -234,8 +268,25 @@ func likeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentID i
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetCommentLikesCount(db, commentID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
+	// Get user's current like status
+	userLikeStatus, err := queries.GetCommentLikeStatus(db, commentID, UserID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user like status: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Liked Comment",
+		"message":        "Liked Comment",
+		"likes":          likes,
+		"dislikes":       dislikes,
+		"userLikeStatus": userLikeStatus,
 	})
 }
 
@@ -257,8 +308,25 @@ func dislikeComment(w http.ResponseWriter, r *http.Request, db *sql.DB, commentI
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetCommentLikesCount(db, commentID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
+	// Get user's current like status
+	userLikeStatus, err := queries.GetCommentLikeStatus(db, commentID, UserID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user like status: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Disliked Comment",
+		"message":        "Disliked Comment",
+		"likes":          likes,
+		"dislikes":       dislikes,
+		"userLikeStatus": userLikeStatus,
 	})
 }
 
@@ -280,7 +348,24 @@ func deleteCommentLike(w http.ResponseWriter, r *http.Request, db *sql.DB, comme
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetCommentLikesCount(db, commentID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
+	// Get user's current like status (should be 0 after deletion)
+	userLikeStatus, err := queries.GetCommentLikeStatus(db, commentID, UserID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get user like status: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Comment Like/Dislike deleted",
+		"message":        "Comment Like/Dislike deleted",
+		"likes":          likes,
+		"dislikes":       dislikes,
+		"userLikeStatus": userLikeStatus,
 	})
 }

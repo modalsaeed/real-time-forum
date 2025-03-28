@@ -622,3 +622,515 @@ h2 {
     font-weight: bold;
     margin-right: 10px;
 }
+
+/* Add to your CSS file */
+.post-author {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.author-image-placeholder {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: #eee;
+    display: inline-block;
+    margin-right: 10px;
+}
+
+.author-profile-image {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+.author-name {
+    font-weight: bold;
+    color: #555;
+    margin-left: 8px;
+}
+
+.author-name:hover, .author-profile-image:hover {
+    text-decoration: underline;
+}
+
+.post-title {
+    cursor: pointer;
+    color: #0066cc;
+    margin-top: 5px;
+    margin-bottom: 8px;
+}
+
+.post-title:hover {
+    text-decoration: underline;
+    color: #004c99;
+}
+
+/* Post Detail Page Styling */
+
+/* Post Container */
+.post-detail {
+    background-color: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.post-detail .post-title {
+    font-size: 1.8rem;
+    margin-top: 16px;
+    margin-bottom: 12px;
+    color: #333;
+}
+
+.post-detail .post-content {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #444;
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #eee;
+}
+
+/* Post Author */
+.post-detail .post-author {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.post-author img.author-profile-image {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 12px;
+    border: 2px solid #3498db;
+}
+
+.post-author .author-name {
+    font-weight: 600;
+    color: #3498db;
+}
+
+.author-image-placeholder {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background-color: #e0e0e0;
+    margin-right: 12px;
+}
+
+/* Post Meta */
+.post-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.9rem;
+    color: #777;
+    flex-wrap: wrap;
+}
+
+/* Post Categories */
+.post-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.category-tag {
+    background-color: #e9f5fe;
+    color: #3498db;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Action Buttons */
+.post-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.action-btn {
+    background-color: transparent;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 6px 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.action-btn.like-btn.active {
+    color: #4CAF50;
+    font-weight: bold;
+    background-color: rgba(76, 175, 80, 0.1);
+    border-color: #4CAF50;
+}
+
+.action-btn.dislike-btn.active {
+    color: #F44336;
+    font-weight: bold;
+    background-color: rgba(244, 67, 54, 0.1);
+    border-color: #F44336;
+}
+
+.action-btn.like-btn:hover:not(.active) {
+    background-color: rgba(76, 175, 80, 0.05);
+}
+
+.action-btn.dislike-btn:hover:not(.active) {
+    background-color: rgba(244, 67, 54, 0.05);
+}
+
+.like-btn:hover {
+    background-color: #e3f2fd;
+    border-color: #2196f3;
+}
+
+.dislike-btn:hover {
+    background-color: #fbe9e7;
+    border-color: #ff5722;
+}
+
+.comment-count {
+    margin-left: 8px;
+}
+
+/* Comments Section */
+#comments-section {
+    margin-top: 30px;
+    margin-bottom: 40px;
+}
+
+#comments-section h3 {
+    margin-bottom: 16px;
+    font-size: 1.4rem;
+    color: #333;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #e0e0e0;
+}
+
+/* Comment Form */
+#comment-form {
+    margin-top: 24px;
+    margin-bottom: 24px;
+}
+
+#comment-form textarea {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    min-height: 80px;
+    margin-bottom: 12px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+#comment-form button {
+    background-color: #3498db;
+    color: white;
+    padding: 8px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+#comment-form button:hover {
+    background-color: #2980b9;
+}
+
+/* Individual Comment */
+.comment {
+    background-color: #f9f9f9;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    border-left: 4px solid #3498db;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.comment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.comment-author {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+}
+
+.author-profile-image-small {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    cursor: pointer;
+}
+
+.comment-date {
+    font-size: 0.85rem;
+    color: #777;
+}
+
+.comment-content {
+    line-height: 1.5;
+    margin-bottom: 12px;
+    color: #333;
+}
+
+.comment-actions {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.reply-btn {
+    background-color: transparent;
+    border: none;
+    color: #3498db;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 4px 8px;
+}
+
+.reply-btn:hover {
+    text-decoration: underline;
+}
+
+/* Reply Form */
+.reply-form {
+    margin: 12px 0;
+    padding-left: 16px;
+    border-left: 2px solid #e0e0e0;
+}
+
+.reply-form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    min-height: 60px;
+    margin-bottom: 8px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+.reply-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.submit-reply, .cancel-reply {
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.submit-reply {
+    background-color: #3498db;
+    color: white;
+    border: none;
+}
+
+.submit-reply:hover {
+    background-color: #2980b9;
+}
+
+.cancel-reply {
+    background-color: #f5f5f5;
+    border: 1px solid #ddd;
+    color: #555;
+}
+
+/* Replies Container */
+.replies {
+    margin-top: 12px;
+    margin-left: 20px;
+    padding-left: 12px;
+    border-left: 2px solid #e0e0e0;
+}
+
+/* Comment Reply (First Level) */
+.comment.reply {
+    background-color: #f2f7fb;
+    border-left: 3px solid #5dade2;
+    margin-left: 0;
+    margin-bottom: 12px;
+}
+
+/* Nested Replies (Second Level and beyond) */
+.comment.reply .replies .comment.reply {
+    background-color: #eaf2f8;
+    border-left: 3px solid #7fb3d5;
+}
+
+/* Third Level */
+.comment.reply .replies .comment.reply .replies .comment.reply {
+    background-color: #d4e6f1;
+    border-left: 3px solid #a9cce3;
+}
+
+/* Load More Replies Button */
+.load-more-replies {
+    margin-top: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    background-color: #f2f7fb;
+    border: 1px solid #d1e7fa;
+    border-radius: 4px;
+    color: #3498db;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.load-more-replies:hover {
+    background-color: #e1f0fa;
+    border-color: #a9cce3;
+}
+
+/* Pagination */
+.comments-pagination {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 24px;
+}
+
+.page-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    background-color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.page-btn.active {
+    background-color: #3498db;
+    color: white;
+    border-color: #3498db;
+}
+
+.page-btn:hover:not(.active) {
+    background-color: #f5f5f5;
+}
+
+/* No Comments Message */
+.no-comments {
+    padding: 16px;
+    background-color: #f9f9f9;
+    border-radius: 8px;
+    text-align: center;
+    color: #777;
+    border: 1px dashed #ddd;
+}
+
+/* Error Message */
+.error {
+    padding: 16px;
+    background-color: #fdf0ed;
+    border-radius: 8px;
+    color: #e74c3c;
+    border-left: 4px solid #e74c3c;
+}
+
+/* Loading Animation */
+.loading-spinner {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    border: 3px solid rgba(0, 0, 0, 0.1);
+    border-radius: 50%;
+    border-top-color: #3498db;
+    animation: spin 1s ease-in-out infinite;
+    margin: 0 auto;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+#post-loading, #comments-loading {
+    text-align: center;
+    padding: 20px;
+}
+
+/* Back Button */
+.back-button {
+    display: inline-block;
+    margin-top: 24px;
+    background-color: #f5f5f5;
+    color: #555;
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.back-button:hover {
+    background-color: #e0e0e0;
+    color: #333;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .post-detail {
+        padding: 16px;
+    }
+    
+    .post-meta {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .post-actions {
+        margin-top: 8px;
+    }
+    
+    .replies {
+        margin-left: 12px;
+        padding-left: 8px;
+    }
+    
+    .comment.reply {
+        padding: 12px;
+    }
+}
+
+/* Feature: Highlight New Comments */
+.comment.new {
+    animation: highlight 2s ease-out;
+}
+
+@keyframes highlight {
+    0% { background-color: #fff8e1; }
+    100% { background-color: #f9f9f9; }
+}

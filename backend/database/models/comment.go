@@ -13,4 +13,5 @@ type Comment struct {
 	Dislikes        *int
 	ReplyCount      *int
 	Replies         []*Comment
+	UserLikeStatus  int `json:"userLikeStatus"`
 }
