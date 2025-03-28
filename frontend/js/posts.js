@@ -382,9 +382,14 @@ function loadComments(postId) {
     fetch(`/api/posts/${postId}/comments`)
         .then(response => response.json())
         .then(result => {
-            if (result.status === 'success' && result.data && result.data.comments) {
-                console.log(result.data.comments);
-                displayComments(result.data.comments, result.data.pagination);
+            if (result.status === 'success') {
+                if (result.data && result.data.comments) {
+                    console.log(result.data.comments);
+                    displayComments(result.data.comments, result.data.pagination);
+                } else {
+                    // Show no comments message when comments array is empty or null
+                    commentsList.innerHTML = '<p class="no-comments">No comments yet. Be the first to comment!</p>';
+                }
             } else {
                 throw new Error('Invalid comment data format received');
             }
