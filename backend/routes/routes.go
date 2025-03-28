@@ -79,12 +79,11 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 					)))
 			} else {
 				// Otherwise use PostValidator for post operations
-				handler = middleware.AuthMiddleware(db,
-					middleware.ValidationMiddleware(middleware.PostValidator())(http.HandlerFunc(
-						func(w http.ResponseWriter, r *http.Request) {
-							controllers.PostHandler(db)(w, r)
-						},
-					)))
+				handler = middleware.AuthMiddleware(db, http.HandlerFunc(
+					func(w http.ResponseWriter, r *http.Request) {
+						controllers.PostHandler(db)(w, r)
+					},
+				))
 			}
 
 			handler.ServeHTTP(w, r)
