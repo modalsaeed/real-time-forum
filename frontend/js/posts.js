@@ -598,12 +598,21 @@ function createPaginationControl(pagination) {
 }
 
 function submitCommentReply(commentId, replyText) {
-    const postId = getPostIdFromUrl(); // You need to implement this function to get the current post ID
+    const postId = getPostIdFromUrl(); // Get the current post ID
     
-    fetch(`/api/comments/${commentId}/replies`, {
+    if (!postId) {
+        console.error('Cannot submit reply: Post ID not found');
+        alert('Error: Could not determine which post this reply belongs to.');
+        return;
+    }
+    
+    fetch(`/api/posts/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: replyText })
+        body: JSON.stringify({ 
+            content: replyText,
+            parent_comment_id: commentId
+        })
     })
     .then(response => response.json())
     .then(result => {
