@@ -416,11 +416,18 @@ async function displayComments(comments, pagination) {
     }
 
     const fragment = document.createDocumentFragment();
+    
+    // Track rendered comments to prevent duplicates
+    const renderedComments = new Map();
 
     // Create and append each comment
     for (const comment of comments) {
-        const commentElement = await createCommentElement(comment, pagination.reply_limit);
-        fragment.appendChild(commentElement);
+        // Only render top-level comments and skip duplicates
+        if (!comment.parent_comment_id && !renderedComments.has(comment.id)) {
+            renderedComments.set(comment.id, true);
+            const commentElement = await createCommentElement(comment, pagination.reply_limit);
+            fragment.appendChild(commentElement);
+        }
     }
 
     // Add pagination controls if needed
@@ -475,6 +482,11 @@ async function createCommentElement(comment, replyLimit) {
                 👎 <span class="dislike-count">${comment.Dislikes}</span>
             </button>
             <button class="reply-btn" id="reply-btn-${comment.id}">Reply</button>
+            ${comment.ReplyCount > 0 ? 
+                `<button class="show-replies-btn" id="show-replies-${comment.id}">
+                    Show ${comment.ReplyCount} ${comment.ReplyCount === 1 ? 'reply' : 'replies'}
+                </button>` : 
+                ''}
         </div>
         <div class="reply-form" id="reply-form-${comment.id}" style="display: none;">
             <textarea id="reply-text-${comment.id}" placeholder="Write your reply..."></textarea>
@@ -483,33 +495,8 @@ async function createCommentElement(comment, replyLimit) {
                 <button class="cancel-reply" id="cancel-reply-${comment.id}">Cancel</button>
             </div>
         </div>
-        <div class="replies" id="replies-${comment.id}"></div>
+        <div class="replies" id="replies-${comment.id}" style="display: none;"></div>
     `;
-    
-    // Add replies if they exist
-    if (comment.Replies && comment.Replies.length > 0) {
-        const repliesContainer = commentElement.querySelector(`#replies-${comment.id}`);
-        
-        // Create reply elements
-        for (const reply of comment.Replies) {
-            const replyElement = await createCommentElement(reply, 0);
-            replyElement.classList.add('reply');
-            repliesContainer.appendChild(replyElement);
-        }
-        
-        // Show "Load more replies" button if needed
-        if (comment.ReplyCount > comment.Replies.length) {
-            const loadMoreButton = document.createElement('button');
-            loadMoreButton.className = 'load-more-replies';
-            loadMoreButton.textContent = `Show all ${comment.ReplyCount} replies`;
-            loadMoreButton.dataset.commentId = comment.id;
-            loadMoreButton.addEventListener('click', function() {
-                loadAllReplies(comment.id, repliesContainer, this);
-            });
-            
-            repliesContainer.appendChild(loadMoreButton);
-        }
-    }
     
     // Setup event listeners after the element is attached to the DOM
     setTimeout(() => {
@@ -524,37 +511,92 @@ async function createCommentElement(comment, replyLimit) {
         
         // Set up reply functionality using the shared function
         setupReplyEventListeners(commentElement, comment.id);
+        
+        // Set up show replies button if it exists
+        const showRepliesBtn = commentElement.querySelector(`#show-replies-${comment.id}`);
+        if (showRepliesBtn) {
+            showRepliesBtn.addEventListener('click', function() {
+                const repliesContainer = commentElement.querySelector(`#replies-${comment.id}`);
+                const isHidden = repliesContainer.style.display === 'none';
+                
+                if (isHidden) {
+                    // Show replies container
+                    repliesContainer.style.display = 'block';
+                    
+                    // If replies container is empty, load replies
+                    if (repliesContainer.children.length === 0) {
+                        this.textContent = 'Loading replies...';
+                        loadRepliesForComment(comment.id, repliesContainer)
+                            .then(() => {
+                                this.textContent = 'Hide replies';
+                            })
+                            .catch(() => {
+                                this.textContent = `Show ${comment.ReplyCount} ${comment.ReplyCount === 1 ? 'reply' : 'replies'}`;
+                                repliesContainer.style.display = 'none';
+                            });
+                    } else {
+                        // Replies already loaded, just update button text
+                        this.textContent = 'Hide replies';
+                    }
+                } else {
+                    // Hide replies
+                    repliesContainer.style.display = 'none';
+                    this.textContent = `Show ${comment.ReplyCount} ${comment.ReplyCount === 1 ? 'reply' : 'replies'}`;
+                }
+            });
+        }
     }, 0);
     
     return commentElement;
 }
 
-function loadAllReplies(commentId, repliesContainer, loadButton) {
-    loadButton.textContent = 'Loading...';
-    loadButton.disabled = true;
-    
-    fetch(`/api/comments/${commentId}/replies`)
+// New function to load replies for a comment
+function loadRepliesForComment(commentId, repliesContainer) {
+    return fetch(`/api/comments/${commentId}/replies`)
         .then(response => response.json())
         .then(async result => {
             if (result.status === 'success' && Array.isArray(result.data)) {
-                // Remove the existing initial replies and the load button (to avoid duplicates)
                 repliesContainer.innerHTML = '';
                 
-                // Create and append all reply elements
+                // Create a map to track already rendered comments to prevent duplicates
+                const renderedComments = new Map();
+                
                 for (const reply of result.data) {
+                    // Skip if this comment has already been rendered
+                    if (renderedComments.has(reply.id)) {
+                        continue;
+                    }
+                    renderedComments.set(reply.id, true);
+                    
+                    // Create and append the reply element
                     const replyElement = await createCommentElement(reply, 0);
                     replyElement.classList.add('reply');
                     repliesContainer.appendChild(replyElement);
-                    
-                    // Enable reply-to-reply functionality by attaching event listeners
-                    setupReplyEventListeners(replyElement, reply.id);
                 }
+                
+                return result;
             } else {
                 throw new Error('Invalid reply data format received');
             }
         })
         .catch(error => {
             console.error('Error loading replies:', error);
+            repliesContainer.innerHTML = '<p class="error">Failed to load replies. Try again later.</p>';
+            throw error;
+        });
+}
+
+function loadAllReplies(commentId, repliesContainer, loadButton) {
+    loadButton.textContent = 'Loading...';
+    loadButton.disabled = true;
+    
+    // Use the shared function for loading replies
+    loadRepliesForComment(commentId, repliesContainer)
+        .then(() => {
+            // Remove the load button since we now have all replies
+            loadButton.remove();
+        })
+        .catch(() => {
             loadButton.textContent = 'Failed to load replies. Try again.';
             loadButton.disabled = false;
         });
@@ -648,8 +690,9 @@ function submitCommentReply(commentId, replyText) {
     .then(result => {
         if (result.status === 'success') {
             // For nested replies, we should refresh just that specific reply thread
-            // rather than reloading all comments
             const parentReplyContainer = document.querySelector(`#replies-${commentId}`);
+            const showRepliesBtn = document.querySelector(`#show-replies-${commentId}`);
+            
             if (parentReplyContainer) {
                 // Create a temporary loading message
                 const loadingEl = document.createElement('div');
@@ -658,27 +701,22 @@ function submitCommentReply(commentId, replyText) {
                 parentReplyContainer.innerHTML = '';
                 parentReplyContainer.appendChild(loadingEl);
                 
-                // Fetch the updated replies for just this comment
-                return fetch(`/api/comments/${commentId}/replies`)
-                    .then(response => response.json())
-                    .then(async replyResult => {
-                        if (replyResult.status === 'success' && Array.isArray(replyResult.data)) {
-                            // Clear the loading message
-                            parentReplyContainer.innerHTML = '';
-                            
-                            // Add all replies
-                            for (const reply of replyResult.data) {
-                                const replyElement = await createCommentElement(reply, 0);
-                                replyElement.classList.add('reply');
-                                parentReplyContainer.appendChild(replyElement);
-                                
-                                // Set up event listeners for this reply
-                                setupReplyEventListeners(replyElement, reply.id);
-                            }
-                            return result;
-                        } else {
-                            throw new Error('Invalid reply data format received');
+                // Make sure replies container is visible
+                parentReplyContainer.style.display = 'block';
+                
+                // Update the show replies button text if it exists
+                if (showRepliesBtn) {
+                    showRepliesBtn.textContent = 'Loading replies...';
+                }
+                
+                // Fetch the updated replies
+                return loadRepliesForComment(commentId, parentReplyContainer)
+                    .then(() => {
+                        // Update the button text
+                        if (showRepliesBtn) {
+                            showRepliesBtn.textContent = 'Hide replies';
                         }
+                        return result;
                     });
             } else {
                 // If we can't find the specific reply container, fall back to reloading all comments
