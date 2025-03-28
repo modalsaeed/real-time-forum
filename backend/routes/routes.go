@@ -90,12 +90,33 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 		},
 	))
 
-	apiMux.Handle("/comments/", middleware.AuthMiddleware(db,
-		middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
-			func(w http.ResponseWriter, r *http.Request) {
-				controllers.CommentsHandler(db)(w, r)
-			},
-		)),
+	apiMux.Handle("/comments/", http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			path := r.URL.Path
+			parts := strings.Split(strings.TrimPrefix(path, "/comments/"), "/")
+
+			var handler http.Handler
+
+			// Check if it's a like/dislike request
+			if len(parts) >= 2 && (parts[1] == "like" || parts[1] == "dislike") {
+				// For like/dislike operations, only use auth middleware without validation
+				handler = middleware.AuthMiddleware(db, http.HandlerFunc(
+					func(w http.ResponseWriter, r *http.Request) {
+						controllers.CommentsHandler(db)(w, r)
+					},
+				))
+			} else {
+				// For comment creation/editing, use both auth and validation middleware
+				handler = middleware.AuthMiddleware(db,
+					middleware.ValidationMiddleware(middleware.CommentValidator())(http.HandlerFunc(
+						func(w http.ResponseWriter, r *http.Request) {
+							controllers.CommentsHandler(db)(w, r)
+						},
+					)))
+			}
+
+			handler.ServeHTTP(w, r)
+		},
 	))
 
 	apiMux.Handle("/chat", middleware.AuthMiddleware(db,
