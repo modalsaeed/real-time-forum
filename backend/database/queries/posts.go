@@ -328,3 +328,23 @@ func GetPostsCount(db *sql.DB, queryParameters models.UrlParameters) (int, error
 
 	return totalPosts, nil
 }
+
+func GetPostLikesCount(db *sql.DB, postID int) (int, int, error) {
+	var likes, dislikes int
+
+	// Get likes count
+	likesQuery := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = 1`
+	err := db.QueryRow(likesQuery, postID).Scan(&likes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	// Get dislikes count
+	dislikesQuery := `SELECT COUNT(*) FROM post_likes_dislikes WHERE post_id = ? AND status = -1`
+	err = db.QueryRow(dislikesQuery, postID).Scan(&dislikes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return likes, dislikes, nil
+}
