@@ -662,6 +662,34 @@ function likeComment(commentId, action) {
     .catch(error => console.error('Error:', error));
 }
 
+function fetchCommentsPage(page) {
+    const postId = getPostIdFromUrl();
+    if (!postId) return;
+    
+    const commentsLoading = document.getElementById('comments-loading');
+    const commentsList = document.getElementById('comments-list');
+    
+    commentsLoading.style.display = 'block';
+    commentsList.innerHTML = '';
+    
+    fetch(`/api/posts/${postId}/comments?page=${page}&limit=10`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.status === 'success' && result.data && result.data.comments) {
+                displayComments(result.data.comments, result.data.pagination);
+            } else {
+                throw new Error('Invalid comment data format received');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching comments:', error);
+            commentsList.innerHTML = '<p class="error">Failed to load comments. Please try again later.</p>';
+        })
+        .finally(() => {
+            commentsLoading.style.display = 'none';
+        });
+}
+
 // Expose post functions globally.
 window.loadFeedPage = loadFeedPage;
 window.loadPostDetails = loadPostDetails;
