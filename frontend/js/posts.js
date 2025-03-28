@@ -313,6 +313,7 @@ function loadPostDetails(postId) {
     });
 }
 
+// Update the displayPostDetail function to highlight the user's reaction
 async function displayPostDetail(post) {
     const postDetails = document.getElementById('post-details');
     
@@ -332,6 +333,10 @@ async function displayPostDetail(post) {
         <div class="author-image-placeholder"></div>
         <span>Loading user...</span>
     </div>`;
+
+    // Determine if the user has liked or disliked this post
+    const likeActiveClass = post.userLikeStatus === 1 ? 'active' : '';
+    const dislikeActiveClass = post.userLikeStatus === -1 ? 'active' : '';
     
     postDetails.innerHTML = `
         <div class="post-detail">
@@ -342,10 +347,10 @@ async function displayPostDetail(post) {
             <div class="post-meta">
                 <span>Posted: ${createdDate}</span>
                 <div class="post-actions">
-                    <button class="action-btn like-btn" id="like-post-${post.id}">
+                    <button class="action-btn like-btn ${likeActiveClass}" id="like-post-${post.id}">
                         <span class="like-icon">👍</span> <span class="like-count">${post.Likes}</span>
                     </button>
-                    <button class="action-btn dislike-btn" id="dislike-post-${post.id}">
+                    <button class="action-btn dislike-btn ${dislikeActiveClass}" id="dislike-post-${post.id}">
                         <span class="dislike-icon">👎</span> <span class="dislike-count">${post.Dislikes}</span>
                     </button>
                     <span class="comment-count">💬 ${post.Comments}</span>
@@ -439,6 +444,7 @@ async function displayComments(comments, pagination) {
     commentsList.appendChild(fragment);
 }
 
+// Update the createCommentElement function to highlight the user's reaction
 async function createCommentElement(comment, replyLimit) {
     const commentElement = document.createElement('div');
     commentElement.className = 'comment';
@@ -468,6 +474,10 @@ async function createCommentElement(comment, replyLimit) {
     
     const createdDate = new Date(comment.created_at).toLocaleString();
     
+    // Determine if the user has liked or disliked this comment
+    const likeActiveClass = comment.userLikeStatus === 1 ? 'active' : '';
+    const dislikeActiveClass = comment.userLikeStatus === -1 ? 'active' : '';
+    
     commentElement.innerHTML = `
         <div class="comment-header">
             ${userHtml}
@@ -475,10 +485,10 @@ async function createCommentElement(comment, replyLimit) {
         </div>
         <div class="comment-content">${comment.content}</div>
         <div class="comment-actions">
-            <button class="action-btn like-btn" id="like-comment-${comment.id}">
+            <button class="action-btn like-btn ${likeActiveClass}" id="like-comment-${comment.id}">
                 👍 <span class="like-count">${comment.Likes}</span>
             </button>
-            <button class="action-btn dislike-btn" id="dislike-comment-${comment.id}">
+            <button class="action-btn dislike-btn ${dislikeActiveClass}" id="dislike-comment-${comment.id}">
                 👎 <span class="dislike-count">${comment.Dislikes}</span>
             </button>
             <button class="reply-btn" id="reply-btn-${comment.id}">Reply</button>
@@ -767,7 +777,7 @@ function getPostIdFromUrl() {
     return null;
 }
 
-// Like/dislike a post
+// Update the likePost function to update the UI with the user's reaction status
 function likePost(postId, action) {
     fetch(`/api/posts/${postId}/${action}`, {
         method: 'POST',
@@ -777,8 +787,25 @@ function likePost(postId, action) {
     .then(result => {
         if (result.status === 'success') {
             // Update the like/dislike count in the UI
-            document.querySelector(`#like-post-${postId} .like-count`).textContent = result.data.likes;
-            document.querySelector(`#dislike-post-${postId} .dislike-count`).textContent = result.data.dislikes;
+            const likeButton = document.querySelector(`#like-post-${postId}`);
+            const dislikeButton = document.querySelector(`#dislike-post-${postId}`);
+            
+            if (likeButton && dislikeButton) {
+                // Update counts
+                likeButton.querySelector('.like-count').textContent = result.data.likes;
+                dislikeButton.querySelector('.dislike-count').textContent = result.data.dislikes;
+                
+                // Update active states based on userLikeStatus
+                likeButton.classList.remove('active');
+                dislikeButton.classList.remove('active');
+                
+                if (result.data.userLikeStatus === 1) {
+                    likeButton.classList.add('active');
+                } else if (result.data.userLikeStatus === -1) {
+                    dislikeButton.classList.add('active');
+                }
+                // If userLikeStatus is 0, neither button should be active
+            }
         } else {
             console.error('Error liking post:', result.message);
         }
@@ -786,7 +813,7 @@ function likePost(postId, action) {
     .catch(error => console.error('Error:', error));
 }
 
-// Like/dislike a comment
+// Update the likeComment function to update the UI with the user's reaction status
 function likeComment(commentId, action) {
     fetch(`/api/comments/${commentId}/${action}`, {
         method: 'POST',
@@ -796,8 +823,25 @@ function likeComment(commentId, action) {
     .then(result => {
         if (result.status === 'success') {
             // Update the like/dislike count in the UI
-            document.querySelector(`#like-comment-${commentId} .like-count`).textContent = result.data.likes;
-            document.querySelector(`#dislike-comment-${commentId} .dislike-count`).textContent = result.data.dislikes;
+            const likeButton = document.querySelector(`#like-comment-${commentId}`);
+            const dislikeButton = document.querySelector(`#dislike-comment-${commentId}`);
+            
+            if (likeButton && dislikeButton) {
+                // Update counts
+                likeButton.querySelector('.like-count').textContent = result.data.likes;
+                dislikeButton.querySelector('.dislike-count').textContent = result.data.dislikes;
+                
+                // Update active states based on userLikeStatus
+                likeButton.classList.remove('active');
+                dislikeButton.classList.remove('active');
+                
+                if (result.data.userLikeStatus === 1) {
+                    likeButton.classList.add('active');
+                } else if (result.data.userLikeStatus === -1) {
+                    dislikeButton.classList.add('active');
+                }
+                // If userLikeStatus is 0, neither button should be active
+            }
         } else {
             console.error('Error liking comment:', result.message);
         }

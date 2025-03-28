@@ -774,6 +774,28 @@ h2 {
     transition: all 0.2s ease;
 }
 
+.action-btn.like-btn.active {
+    color: #4CAF50;
+    font-weight: bold;
+    background-color: rgba(76, 175, 80, 0.1);
+    border-color: #4CAF50;
+}
+
+.action-btn.dislike-btn.active {
+    color: #F44336;
+    font-weight: bold;
+    background-color: rgba(244, 67, 54, 0.1);
+    border-color: #F44336;
+}
+
+.action-btn.like-btn:hover:not(.active) {
+    background-color: rgba(76, 175, 80, 0.05);
+}
+
+.action-btn.dislike-btn:hover:not(.active) {
+    background-color: rgba(244, 67, 54, 0.05);
+}
+
 .like-btn:hover {
     background-color: #e3f2fd;
     border-color: #2196f3;
