@@ -632,10 +632,33 @@ function submitCommentReply(commentId, replyText) {
 
 // Get post ID from current URL or page state
 function getPostIdFromUrl() {
-    // This is a placeholder - you need to implement a way to get the current post ID
-    // One option is to store it in a global variable when loading the post
-    // Another is to extract it from the URL if you use URL routing
-    return window.currentPostId || null;
+    // If we've stored the current post ID when loading the post
+    if (window.currentPostId) {
+        return window.currentPostId;
+    }
+    
+    // Try to extract from URL if using URL patterns like /post/123
+    const urlMatch = window.location.pathname.match(/\/post\/(\d+)/);
+    if (urlMatch && urlMatch[1]) {
+        return urlMatch[1];
+    }
+    
+    // As a fallback, look for post ID in the post details element
+    const postDetailsElement = document.getElementById('post-details');
+    if (postDetailsElement && postDetailsElement.querySelector('.post-detail')) {
+        const postElement = postDetailsElement.querySelector('.post-detail');
+        // Try to extract from button IDs like "like-post-123"
+        const likeButton = postElement.querySelector('[id^="like-post-"]');
+        if (likeButton) {
+            const idMatch = likeButton.id.match(/like-post-(\d+)/);
+            if (idMatch && idMatch[1]) {
+                return idMatch[1];
+            }
+        }
+    }
+    
+    console.error('Could not determine current post ID');
+    return null;
 }
 
 // Like/dislike a post
