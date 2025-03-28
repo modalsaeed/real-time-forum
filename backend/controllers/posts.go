@@ -310,8 +310,17 @@ func likePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int) {
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetPostLikesCount(db, postID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Liked post",
+		"message":  "Liked post",
+		"likes":    likes,
+		"dislikes": dislikes,
 	})
 }
 
@@ -333,8 +342,17 @@ func dislikePost(w http.ResponseWriter, r *http.Request, db *sql.DB, postID int)
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetPostLikesCount(db, postID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Disliked post",
+		"message":  "Disliked post",
+		"likes":    likes,
+		"dislikes": dislikes,
 	})
 }
 
@@ -356,7 +374,16 @@ func deletePostLike(w http.ResponseWriter, r *http.Request, db *sql.DB, postID i
 		return
 	}
 
+	// Get updated like and dislike counts
+	likes, dislikes, err := queries.GetPostLikesCount(db, postID)
+	if err != nil {
+		utils.RespondWithError(w, http.StatusInternalServerError, "Failed to get like/dislike count: "+err.Error())
+		return
+	}
+
 	utils.RespondWithSuccess(w, http.StatusOK, map[string]interface{}{
-		"message": "Like/Dislike deleted",
+		"message":  "Like/Dislike deleted",
+		"likes":    likes,
+		"dislikes": dislikes,
 	})
 }
