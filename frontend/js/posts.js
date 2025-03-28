@@ -522,28 +522,8 @@ async function createCommentElement(comment, replyLimit) {
             likeComment(comment.id, 'dislike');
         });
         
-        // Reply functionality
-        const replyBtn = commentElement.querySelector(`#reply-btn-${comment.id}`);
-        const replyForm = commentElement.querySelector(`#reply-form-${comment.id}`);
-        const submitReply = commentElement.querySelector(`#submit-reply-${comment.id}`);
-        const cancelReply = commentElement.querySelector(`#cancel-reply-${comment.id}`);
-        
-        replyBtn.addEventListener('click', () => {
-            replyForm.style.display = 'block';
-        });
-        
-        submitReply.addEventListener('click', () => {
-            const replyText = commentElement.querySelector(`#reply-text-${comment.id}`).value;
-            if (replyText.trim()) {
-                submitCommentReply(comment.id, replyText);
-                replyForm.style.display = 'none';
-            }
-        });
-        
-        cancelReply.addEventListener('click', () => {
-            commentElement.querySelector(`#reply-text-${comment.id}`).value = '';
-            replyForm.style.display = 'none';
-        });
+        // Set up reply functionality using the shared function
+        setupReplyEventListeners(commentElement, comment.id);
     }, 0);
     
     return commentElement;
@@ -557,7 +537,7 @@ function loadAllReplies(commentId, repliesContainer, loadButton) {
         .then(response => response.json())
         .then(async result => {
             if (result.status === 'success' && Array.isArray(result.data)) {
-                // Remove the existing initial replies (to avoid duplicates)
+                // Remove the existing initial replies and the load button (to avoid duplicates)
                 repliesContainer.innerHTML = '';
                 
                 // Create and append all reply elements
@@ -565,6 +545,9 @@ function loadAllReplies(commentId, repliesContainer, loadButton) {
                     const replyElement = await createCommentElement(reply, 0);
                     replyElement.classList.add('reply');
                     repliesContainer.appendChild(replyElement);
+                    
+                    // Enable reply-to-reply functionality by attaching event listeners
+                    setupReplyEventListeners(replyElement, reply.id);
                 }
             } else {
                 throw new Error('Invalid reply data format received');
@@ -575,6 +558,50 @@ function loadAllReplies(commentId, repliesContainer, loadButton) {
             loadButton.textContent = 'Failed to load replies. Try again.';
             loadButton.disabled = false;
         });
+}
+
+// New function to set up reply event listeners for nested replies
+function setupReplyEventListeners(replyElement, replyId) {
+    const replyBtn = replyElement.querySelector(`#reply-btn-${replyId}`);
+    const replyForm = replyElement.querySelector(`#reply-form-${replyId}`);
+    const submitReply = replyElement.querySelector(`#submit-reply-${replyId}`);
+    const cancelReply = replyElement.querySelector(`#cancel-reply-${replyId}`);
+    
+    if (replyBtn && replyForm && submitReply && cancelReply) {
+        // Reply button shows the form
+        replyBtn.addEventListener('click', () => {
+            replyForm.style.display = 'block';
+        });
+        
+        // Submit button handles the reply submission
+        submitReply.addEventListener('click', () => {
+            const replyText = replyElement.querySelector(`#reply-text-${replyId}`).value;
+            if (replyText.trim()) {
+                // Add loading state
+                const originalText = submitReply.textContent;
+                submitReply.textContent = 'Submitting...';
+                submitReply.disabled = true;
+                
+                submitCommentReply(replyId, replyText)
+                    .then(() => {
+                        // Clear textarea on success
+                        replyElement.querySelector(`#reply-text-${replyId}`).value = '';
+                        replyForm.style.display = 'none';
+                    })
+                    .finally(() => {
+                        // Reset button state
+                        submitReply.textContent = originalText;
+                        submitReply.disabled = false;
+                    });
+            }
+        });
+        
+        // Cancel button hides the form
+        cancelReply.addEventListener('click', () => {
+            replyElement.querySelector(`#reply-text-${replyId}`).value = '';
+            replyForm.style.display = 'none';
+        });
+    }
 }
 
 function createPaginationControl(pagination) {
@@ -606,10 +633,10 @@ function submitCommentReply(commentId, replyText) {
     if (!postId) {
         console.error('Cannot submit reply: Post ID not found');
         alert('Error: Could not determine which post this reply belongs to.');
-        return;
+        return Promise.reject('Post ID not found');
     }
     
-    fetch(`/api/posts/${postId}/comments`, {
+    return fetch(`/api/posts/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -620,16 +647,54 @@ function submitCommentReply(commentId, replyText) {
     .then(response => response.json())
     .then(result => {
         if (result.status === 'success') {
-            // Reload comments to show the new reply
-            loadComments(postId);
+            // For nested replies, we should refresh just that specific reply thread
+            // rather than reloading all comments
+            const parentReplyContainer = document.querySelector(`#replies-${commentId}`);
+            if (parentReplyContainer) {
+                // Create a temporary loading message
+                const loadingEl = document.createElement('div');
+                loadingEl.className = 'replies-loading';
+                loadingEl.textContent = 'Loading replies...';
+                parentReplyContainer.innerHTML = '';
+                parentReplyContainer.appendChild(loadingEl);
+                
+                // Fetch the updated replies for just this comment
+                return fetch(`/api/comments/${commentId}/replies`)
+                    .then(response => response.json())
+                    .then(async replyResult => {
+                        if (replyResult.status === 'success' && Array.isArray(replyResult.data)) {
+                            // Clear the loading message
+                            parentReplyContainer.innerHTML = '';
+                            
+                            // Add all replies
+                            for (const reply of replyResult.data) {
+                                const replyElement = await createCommentElement(reply, 0);
+                                replyElement.classList.add('reply');
+                                parentReplyContainer.appendChild(replyElement);
+                                
+                                // Set up event listeners for this reply
+                                setupReplyEventListeners(replyElement, reply.id);
+                            }
+                            return result;
+                        } else {
+                            throw new Error('Invalid reply data format received');
+                        }
+                    });
+            } else {
+                // If we can't find the specific reply container, fall back to reloading all comments
+                loadComments(postId);
+                return result;
+            }
         } else {
             console.error('Error adding reply:', result.message);
             alert('Failed to add reply. Please try again.');
+            throw new Error(result.message);
         }
     })
     .catch(error => {
         console.error('Error:', error);
         alert('An error occurred while posting your reply.');
+        throw error;
     });
 }
 
