@@ -226,3 +226,23 @@ func GetCommentsCount(db *sql.DB, postID int) (int, error) {
 
 	return totalComments, nil
 }
+
+func GetCommentLikesCount(db *sql.DB, commentID int) (int, int, error) {
+	var likes, dislikes int
+
+	// Get likes count
+	likesQuery := `SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = ? AND status = 1`
+	err := db.QueryRow(likesQuery, commentID).Scan(&likes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	// Get dislikes count
+	dislikesQuery := `SELECT COUNT(*) FROM comment_likes_dislikes WHERE comment_id = ? AND status = -1`
+	err = db.QueryRow(dislikesQuery, commentID).Scan(&dislikes)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	return likes, dislikes, nil
+}
