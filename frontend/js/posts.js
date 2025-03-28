@@ -232,6 +232,9 @@ async function loadPostAuthorInfo(postId, userId) {
 
 // Load a specific post's details and comments.
 function loadPostDetails(postId) {
+    // Store the current post ID
+    window.currentPostId = postId;
+    
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
         <div id="post-loading">
