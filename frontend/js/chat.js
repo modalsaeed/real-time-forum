@@ -54,6 +54,24 @@ async function initChatSocket() {
   };
 }
 
+// Re-request the user list when navigating to a valid page
+function reinitializeUserList() {
+    if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+        console.log('Reinitializing user list...');
+        requestUserList();
+    } else {
+        console.log('WebSocket not open. Reconnecting...');
+        initChatSocket();
+    }
+}
+
+// Listen for page navigation events
+window.addEventListener('popstate', reinitializeUserList);
+window.addEventListener('hashchange', reinitializeUserList);
+
+// Ensure the user list is reinitialized when the page loads
+document.addEventListener('DOMContentLoaded', reinitializeUserList);
+
 // Add this new function to get username by ID
 async function getUsernameById(userId) {
   try {
