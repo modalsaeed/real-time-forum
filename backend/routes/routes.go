@@ -173,12 +173,42 @@ func SetupRoutes(db *sql.DB) *http.ServeMux {
 }
 
 func serveMultipleDirectories(w http.ResponseWriter, r *http.Request, dirs []string) {
+	// Special case for API routes - those are handled by their own handlers
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		http.NotFound(w, r)
+		return
+	}
+
+	// First try to serve the exact file if it exists
 	for _, dir := range dirs {
 		filePath := filepath.Join(dir, r.URL.Path)
-		if _, err := os.Stat(filePath); err == nil {
-			http.ServeFile(w, r, filePath)
+		fileInfo, err := os.Stat(filePath)
+		if err == nil {
+			// If it's a directory, look for index.html within it
+			if fileInfo.IsDir() {
+				indexPath := filepath.Join(filePath, "index.html")
+				if _, err := os.Stat(indexPath); err == nil {
+					http.ServeFile(w, r, indexPath)
+					return
+				}
+			} else {
+				// It's a file, serve it directly
+				http.ServeFile(w, r, filePath)
+				return
+			}
+		}
+	}
+
+	// If we get here, no static file was found
+	// For SPA, we send the index.html for client-side routing
+	for _, dir := range dirs {
+		indexPath := filepath.Join(dir, "index.html")
+		if _, err := os.Stat(indexPath); err == nil {
+			http.ServeFile(w, r, indexPath)
 			return
 		}
 	}
+
+	// If no index.html was found in any directory, return 404
 	http.NotFound(w, r)
 }
