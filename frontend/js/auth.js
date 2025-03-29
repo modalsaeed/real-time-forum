@@ -67,6 +67,10 @@ function loadLoginPage() {
 
 // Load the Register view.
 function loadRegisterPage() {
+    // Get today's date and format it to YYYY-MM-DD
+    const today = new Date().toISOString().split('T')[0];
+    const minDate = '1900-01-01';
+
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
         <div class="auth-container">
@@ -80,7 +84,12 @@ function loadRegisterPage() {
                 
                 <div class="form-group">
                     <label for="birthdate">Birth Date:</label>
-                    <input type="date" id="birthdate" name="birthdate" required>
+                    <input type="date" 
+                           id="birthdate" 
+                           name="birthdate" 
+                           min="${minDate}" 
+                           max="${today}"
+                           required>
                 </div>
                 
                 <div class="form-group">
@@ -124,6 +133,17 @@ function loadRegisterPage() {
         // Clear previous error messages
         errorDiv.style.display = 'none';
         errorDiv.textContent = '';
+
+        const birthdate = new Date(e.target.birthdate.value);
+        const now = new Date();
+        const minDateObj = new Date('1900-01-01');
+
+        // Validate birth date
+        if (birthdate > now || birthdate < minDateObj) {
+            errorDiv.textContent = 'Please enter a valid birth date between 1900 and today';
+            errorDiv.style.display = 'block';
+            return;
+        }
 
         const data = {
             username: e.target.username.value.trim(),

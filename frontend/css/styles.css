@@ -1370,3 +1370,46 @@ h2 {
 .auth-container a:hover {
     text-decoration: underline;
 }
+
+/* Add to your existing auth container styles */
+.form-group input[type="date"] {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #34495e;
+    background-color: white;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.form-group input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+    filter: invert(0.5);
+    padding: 4px;
+}
+
+.form-group input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+}
+
+/* Remove the invalid state styling */
+.form-group input[type="date"]:invalid {
+    border-color: #ddd;
+    box-shadow: none;
+}
+
+/* Add focus state styling */
+.form-group input[type="date"]:focus {
+    border-color: #3498db;
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+/* Remove invalid focus state */
+.form-group input[type="date"]:focus:invalid {
+    border-color: #3498db;
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
