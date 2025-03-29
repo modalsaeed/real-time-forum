@@ -134,29 +134,36 @@ function loadLoginPage() {
         .catch(error => console.error('Logout error:', error));
   }
   
-  // Check session on initial load.
+  // Function to check the current session
   function checkSession() {
-    fetch('/api/session')
-      .then(response => {
+    return fetch('/api/session', {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => {
         if (!response.ok) {
-          throw new Error('Unauthorized');
+            if (response.status === 401) {
+                // User is not logged in
+                return null;
+            }
+            throw new Error('Network response was not ok');
         }
         return response.json();
-      })
-      .then(data => {
-        if (data.isAuthenticated) {
-          updateNavbar(true);
-          loadPage('feed');
-        } else {
-          updateNavbar(false);
-          loadPage('login');
+    })
+    .then(data => {
+        if (data && data.user) {
+            return data.user;
         }
-      })
-      .catch(error => {
-        console.error('Session error:', error);
-        updateNavbar(false);
-        loadPage('login');
-      });
+        return null;
+    })
+    .catch(error => {
+        console.error('Error checking session:', error);
+        // Instead of throwing, return null to indicate no user
+        return null;
+    });
   }
 
   function handleSuccessfulLogin(userData) {
