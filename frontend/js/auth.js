@@ -200,25 +200,46 @@ function logout() {
             loadPage('login');
         })
         .catch(error => console.error('Logout error:', error));
+<<<<<<< HEAD
 }
 
 // Check session on initial load.
 function checkSession() {
     fetch('/api/session')
       .then(response => {
+=======
+  }
+  
+  // Function to check the current session
+  function checkSession() {
+    return fetchWithAuth('/api/session', {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => {
+>>>>>>> 0df126d5040d2359cbbdb31d5e3eddba3e119d82
         if (!response.ok) {
-          throw new Error('Unauthorized');
+            throw new Error('Network response was not ok');
         }
         return response.json();
-      })
-      .then(data => {
-        if (data.isAuthenticated) {
-          updateNavbar(true);
-          loadPage('feed');
-        } else {
-          updateNavbar(false);
-          loadPage('login');
+    })
+    .then(data => {
+        if (data && data.data && data.data.session && data.status === 'success') {
+            // Extract user information from the session
+            const userId = data.data.session.user_id;
+            
+            // Fetch user details using the user_id from session
+            return fetchUserProfile(userId)
+              .then(user => {
+                  if (user) {
+                      return user;
+                  }
+                  return null;
+              });
         }
+<<<<<<< HEAD
       })
       .catch(error => {
         console.error('Session error:', error);
@@ -226,6 +247,16 @@ function checkSession() {
         loadPage('login');
       });
 }
+=======
+        return null;
+    })
+    .catch(error => {
+        console.error('Error checking session:', error);
+        // Return null to indicate no user
+        return null;
+    });
+  }
+>>>>>>> 0df126d5040d2359cbbdb31d5e3eddba3e119d82
 
 function handleSuccessfulLogin(userData) {
     // First update the navigation with username and load the feed page

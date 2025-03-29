@@ -5,7 +5,7 @@ let currentUserProfile = null;
 // Fetch current user's profile
 async function fetchCurrentUserProfile() {
     try {
-        const response = await fetch('/api/users/me');
+        const response = await fetchWithAuth('/api/users/me');
         const result = await response.json();
         if (result.status === 'success') {
             currentUserProfile = result.data;
@@ -23,7 +23,7 @@ async function fetchCurrentUserProfile() {
 // Fetch profile by user ID
 async function fetchUserProfile(userId) {
     try {
-        const response = await fetch(`/api/users/${userId}`);
+        const response = await fetchWithAuth(`/api/users/${userId}`);
         const result = await response.json();
         if (result.status === 'success') {
             return result.data;
@@ -114,7 +114,7 @@ function calculateMemberDuration(joinDate) {
 // Update profile image
 async function updateProfileImage(formData) {
     try {
-        const response = await fetch('/api/users/me/image', {
+        const response = await fetchWithAuth('/api/users/me/image', {
             method: 'POST',
             body: formData
         });

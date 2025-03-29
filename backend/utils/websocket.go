@@ -46,7 +46,6 @@ func RunHub() {
 		case client := <-WebSocketHub.Unregister:
 			WebSocketHub.Mutex.Lock()
 			if _, ok := WebSocketHub.Clients[client.WebSocketID]; ok {
-
 				delete(WebSocketHub.Clients, client.WebSocketID)
 				close(client.SendChan)
 				client.Conn.Close()
@@ -54,15 +53,27 @@ func RunHub() {
 				log.Printf("Current connected clients: %d", len(WebSocketHub.Clients))
 
 				go func(userID int) {
-					offlineStatusMsg := models.Message{
-						Type:      "status_update",
-						Content:   "offline",
-						SenderID:  client.UserID,
-						CreatedAt: time.Now(),
+					// Only send offline status if this was the last client for this user
+					var userStillConnected bool
+					WebSocketHub.Mutex.RLock()
+					for _, c := range WebSocketHub.Clients {
+						if c.UserID == userID {
+							userStillConnected = true
+							break
+						}
 					}
-					WebSocketHub.Broadcast <- offlineStatusMsg
-				}(client.UserID)
+					WebSocketHub.Mutex.RUnlock()
 
+					if !userStillConnected {
+						offlineStatusMsg := models.Message{
+							Type:      "status_update",
+							Content:   "offline",
+							SenderID:  userID,
+							CreatedAt: time.Now(),
+						}
+						WebSocketHub.Broadcast <- offlineStatusMsg
+					}
+				}(client.UserID)
 			}
 			WebSocketHub.Mutex.Unlock()
 
@@ -162,12 +173,19 @@ func GetOnlineUsers(db *sql.DB) ([]models.UserStatus, error) {
 }
 
 func UnregisterClientByUserID(userID int) {
+	var clientsToUnregister []*models.Client
+
 	WebSocketHub.Mutex.Lock()
 	for _, client := range WebSocketHub.Clients {
 		if client.UserID == userID {
-			WebSocketHub.Unregister <- client
-			client.Conn.Close()
+			clientsToUnregister = append(clientsToUnregister, client)
 		}
 	}
 	WebSocketHub.Mutex.Unlock()
+
+	// Unregister outside the lock to avoid deadlocks
+	for _, client := range clientsToUnregister {
+		log.Printf("Unregistering previous connection for user %d (WebSocketID: %s)", userID, client.WebSocketID)
+		WebSocketHub.Unregister <- client
+	}
 }

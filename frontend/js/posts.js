@@ -95,7 +95,7 @@ function loadFeedPage() {
             categories: selectedCategories
         };
 
-        fetch('/api/posts', {
+        fetchWithAuth('/api/posts', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -128,7 +128,7 @@ function fetchPosts() {
     loadingElement.style.display = 'block';
     postsListElement.style.display = 'none';
     
-    fetch('/api/posts')
+    fetchWithAuth('/api/posts')
         .then(response => response.json())
         .then(data => {
             if (data.status === 'success' && data.data && Array.isArray(data.data.posts)) {
@@ -258,7 +258,7 @@ function loadPostDetails(postId) {
     `;
 
     // Fetch and display the post
-    fetch(`/api/posts/${postId}`)
+    fetchWithAuth(`/api/posts/${postId}`)
         .then(response => response.json())
         .then(result => {
             if (result.status === 'success' && result.data) {
@@ -280,7 +280,28 @@ function loadPostDetails(postId) {
         });
 
     // Load comments
-    loadComments(postId);
+    fetchWithAuth(`/api/posts/${postId}/comments`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.status === 'success') {
+                if (result.data && result.data.comments) {
+                    console.log(result.data.comments);
+                    displayComments(result.data.comments, result.data.pagination);
+                } else {
+                    // Show no comments message when comments array is empty or null
+                    document.getElementById('comments-list').innerHTML = '<p class="no-comments">No comments yet. Be the first to comment!</p>';
+                }
+            } else {
+                throw new Error('Invalid comment data format received');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching comments:', error);
+            document.getElementById('comments-list').innerHTML = '<p class="error">Failed to load comments. Please try again later.</p>';
+        })
+        .finally(() => {
+            document.getElementById('comments-loading').style.display = 'none';
+        });
 
     // Handle new comment submission
     document.getElementById('comment-form').addEventListener('submit', function(e) {
@@ -291,7 +312,7 @@ function loadPostDetails(postId) {
             return;
         }
         
-        fetch(`/api/posts/${postId}/comments`, {
+        fetchWithAuth(`/api/posts/${postId}/comments`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content: commentText })
@@ -299,7 +320,28 @@ function loadPostDetails(postId) {
         .then(response => response.json())
         .then(result => {
             if (result.status === 'success') {
-                loadComments(postId);
+                fetchWithAuth(`/api/posts/${postId}/comments`)
+                    .then(response => response.json())
+                    .then(result => {
+                        if (result.status === 'success') {
+                            if (result.data && result.data.comments) {
+                                console.log(result.data.comments);
+                                displayComments(result.data.comments, result.data.pagination);
+                            } else {
+                                // Show no comments message when comments array is empty or null
+                                document.getElementById('comments-list').innerHTML = '<p class="no-comments">No comments yet. Be the first to comment!</p>';
+                            }
+                        } else {
+                            throw new Error('Invalid comment data format received');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching comments:', error);
+                        document.getElementById('comments-list').innerHTML = '<p class="error">Failed to load comments. Please try again later.</p>';
+                    })
+                    .finally(() => {
+                        document.getElementById('comments-loading').style.display = 'none';
+                    });
                 e.target.comment.value = '';
             } else {
                 console.error('Error adding comment:', result.message);
@@ -387,7 +429,7 @@ function loadComments(postId) {
     
     commentsLoading.style.display = 'block';
     
-    fetch(`/api/posts/${postId}/comments`)
+    fetchWithAuth(`/api/posts/${postId}/comments`)
         .then(response => response.json())
         .then(result => {
             if (result.status === 'success') {
@@ -562,7 +604,7 @@ async function createCommentElement(comment, replyLimit) {
 
 // New function to load replies for a comment
 function loadRepliesForComment(commentId, repliesContainer) {
-    return fetch(`/api/comments/${commentId}/replies`)
+    return fetchWithAuth(`/api/comments/${commentId}/replies`)
         .then(response => response.json())
         .then(async result => {
             if (result.status === 'success' && Array.isArray(result.data)) {
@@ -688,7 +730,7 @@ function submitCommentReply(commentId, replyText) {
         return Promise.reject('Post ID not found');
     }
     
-    return fetch(`/api/posts/${postId}/comments`, {
+    return fetchWithAuth(`/api/posts/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -779,7 +821,7 @@ function getPostIdFromUrl() {
 
 // Update the likePost function to update the UI with the user's reaction status
 function likePost(postId, action) {
-    fetch(`/api/posts/${postId}/${action}`, {
+    fetchWithAuth(`/api/posts/${postId}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
     })
@@ -815,7 +857,7 @@ function likePost(postId, action) {
 
 // Update the likeComment function to update the UI with the user's reaction status
 function likeComment(commentId, action) {
-    fetch(`/api/comments/${commentId}/${action}`, {
+    fetchWithAuth(`/api/comments/${commentId}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
     })
@@ -859,7 +901,7 @@ function fetchCommentsPage(page) {
     commentsLoading.style.display = 'block';
     commentsList.innerHTML = '';
     
-    fetch(`/api/posts/${postId}/comments?page=${page}&limit=10`)
+    fetchWithAuth(`/api/posts/${postId}/comments?page=${page}&limit=10`)
         .then(response => response.json())
         .then(result => {
             if (result.status === 'success' && result.data && result.data.comments) {
