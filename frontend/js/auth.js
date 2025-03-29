@@ -136,32 +136,37 @@ function loadLoginPage() {
   
   // Function to check the current session
   function checkSession() {
-    return fetch('/api/session', {
+    return fetchWithAuth('/api/session', {
         method: 'GET',
-        credentials: 'include',
         headers: {
             'Content-Type': 'application/json',
         }
     })
     .then(response => {
         if (!response.ok) {
-            if (response.status === 401) {
-                // User is not logged in
-                return null;
-            }
             throw new Error('Network response was not ok');
         }
         return response.json();
     })
     .then(data => {
-        if (data && data.user) {
-            return data.user;
+        if (data && data.data && data.data.session && data.status === 'success') {
+            // Extract user information from the session
+            const userId = data.data.session.user_id;
+            
+            // Fetch user details using the user_id from session
+            return fetchUserProfile(userId)
+              .then(user => {
+                  if (user) {
+                      return user;
+                  }
+                  return null;
+              });
         }
         return null;
     })
     .catch(error => {
         console.error('Error checking session:', error);
-        // Instead of throwing, return null to indicate no user
+        // Return null to indicate no user
         return null;
     });
   }

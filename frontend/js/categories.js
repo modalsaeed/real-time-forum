@@ -2,7 +2,7 @@ let globalCategories = [];
 
 async function fetchCategories() {
     try {
-        const response = await fetch('/api/categories');
+        const response = await fetchWithAuth('/api/categories');
         const result = await response.json();
         if (result.status === 'success') {
             globalCategories = result.data;

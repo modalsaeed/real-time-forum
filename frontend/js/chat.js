@@ -57,7 +57,7 @@ async function initChatSocket() {
 // Add this new function to get username by ID
 async function getUsernameById(userId) {
   try {
-    const response = await fetch(`/api/users/${userId}`);
+    const response = await fetchWithAuth(`/api/users/${userId}`);
     const data = await response.json();
     return data.status === 'success' ? data.data.username : `User ${userId}`;
   } catch (error) {
@@ -78,7 +78,7 @@ async function fetchChatHistory(otherUserId) {
     console.log(`Fetching chat history for user: ${otherUserId}`);
     
     // Use the correct API endpoint that works
-    const response = await fetch(`/api/messages?otherUserId=${otherUserId}`, {
+    const response = await fetchWithAuth(`/api/messages?otherUserId=${otherUserId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json'
@@ -342,7 +342,7 @@ function markMessagesAsRead(senderId) {
 // Get current user ID
 async function getCurrentUserId() {
   try {
-    const response = await fetch('/api/users/me');
+    const response = await fetchWithAuth('/api/users/me');
     const data = await response.json();
     return data.status === 'success' ? data.data.id : null;
   } catch (error) {
