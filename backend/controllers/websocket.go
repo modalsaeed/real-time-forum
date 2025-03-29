@@ -42,6 +42,9 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 
 	websocketID := uuid.New().String()
 
+	// Check for existing connections for this user and disconnect them
+	utils.UnregisterClientByUserID(userID)
+
 	client := &models.Client{
 		UserID:      userID,
 		WebSocketID: websocketID,
@@ -55,6 +58,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
+	// Now register the new connection
 	utils.WebSocketHub.Register <- client
 
 	go func() {
