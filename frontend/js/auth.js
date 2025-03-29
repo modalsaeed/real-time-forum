@@ -4,52 +4,69 @@
 function loadLoginPage() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
-      <h2>Login</h2>
-      <form id="login-form">
-        <label for="identifier">Email or Nickname:</label>
-        <input type="text" id="identifier" name="identifier" required>
-        
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required>
-        
-        <button type="submit">Login</button>
-      </form>
-      <p>Don't have an account? <a href="#" onclick="loadPage('register')">Register here</a></p>
+        <div class="auth-container">
+            <h2>Login</h2>
+            <div id="login-error" class="error-message" style="display: none;"></div>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="identifier">Email or Nickname:</label>
+                    <input type="text" id="identifier" name="identifier" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                
+                <button type="submit">Login</button>
+            </form>
+            <p>Don't have an account? <a href="#" onclick="loadPage('register')">Register here</a></p>
+        </div>
     `;
-  
+
     document.getElementById('login-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const data = {
-        identifier: e.target.identifier.value,
-        password: e.target.password.value,
-      };
-  
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
+        e.preventDefault();
+        
+        const errorDiv = document.getElementById('login-error');
+        const identifier = e.target.identifier.value.trim();
+        const password = e.target.password.value.trim();
+        
+        // Clear previous error messages
+        errorDiv.style.display = 'none';
+        errorDiv.textContent = '';
+
+        // Basic validation
+        if (!identifier || !password) {
+            errorDiv.textContent = 'Please fill in all fields';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, password }),
+        })
         .then(response => response.json())
         .then(result => {
-          console.log('Login response:', result);
-          // Check for a success status in the response.
-          if (result.status === 'success') {
-            handleSuccessfulLogin(result.data);
-            // Optionally store result.data.token if needed.
-            fetchCurrentUserProfile()
-          } else {
-            console.log('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
-          }
+            if (result.status === 'success') {
+                handleSuccessfulLogin(result.data);
+                fetchCurrentUserProfile();
+            } else {
+                errorDiv.textContent = result.message || 'Invalid username/email or password';
+                errorDiv.style.display = 'block';
+            }
         })
         .catch(error => {
-          console.error('Login error:', error);
-          console.log('Login failed: ' + error);
+            console.error('Login error:', error);
+            errorDiv.textContent = 'An error occurred while trying to log in. Please try again.';
+            errorDiv.style.display = 'block';
         });
     });
-  }
-  
-  // Load the Register view.
-  function loadRegisterPage() {
+}
+
+// Load the Register view.
+function loadRegisterPage() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
       <h2>Register</h2>
@@ -82,7 +99,7 @@ function loadLoginPage() {
       </form>
       <p>Already have an account? <a href="#" onclick="loadPage('login')">Login here</a></p>
     `;
-  
+
     document.getElementById('register-form').addEventListener('submit', function(e) {
       e.preventDefault();
       const data = {
@@ -94,7 +111,7 @@ function loadLoginPage() {
         email: e.target.email.value,
         password: e.target.password.value,
       };
-  
+
       fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -114,10 +131,10 @@ function loadLoginPage() {
           console.log('Registration failed: ' + error);
         });
     });
-  }
-  
-  // Logout functionality.
-  function logout() {
+}
+
+// Logout functionality.
+function logout() {
     fetch('/api/auth/logout', { method: 'POST' })
         .then(() => {
             if (chatSocket) {
@@ -132,10 +149,10 @@ function loadLoginPage() {
             loadPage('login');
         })
         .catch(error => console.error('Logout error:', error));
-  }
-  
-  // Check session on initial load.
-  function checkSession() {
+}
+
+// Check session on initial load.
+function checkSession() {
     fetch('/api/session')
       .then(response => {
         if (!response.ok) {
@@ -157,9 +174,9 @@ function loadLoginPage() {
         updateNavbar(false);
         loadPage('login');
       });
-  }
+}
 
-  function handleSuccessfulLogin(userData) {
+function handleSuccessfulLogin(userData) {
     // First update the navigation with username and load the feed page
     updateNavbar(true, userData.username);
     loadPage('feed');
@@ -173,10 +190,10 @@ function loadLoginPage() {
             initChatSocket(); // Initialize chat functionality
         }
     }, 100);
-  }
-  
-  // Expose functions globally.
-  window.loadLoginPage = loadLoginPage;
-  window.loadRegisterPage = loadRegisterPage;
-  window.logout = logout;
-  window.checkSession = checkSession;
+}
+
+// Expose functions globally.
+window.loadLoginPage = loadLoginPage;
+window.loadRegisterPage = loadRegisterPage;
+window.logout = logout;
+window.checkSession = checkSession;
