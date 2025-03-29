@@ -69,66 +69,97 @@ function loadLoginPage() {
 function loadRegisterPage() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
-      <h2>Register</h2>
-      <form id="register-form">
-        <label for="username">Nickname:</label>
-        <input type="text" id="username" name="username" required>
-        
-        <label for="birthdate">Birth Date:</label>
-        <input type="date" id="birthdate" name="birthdate" required>
-        
-        <label for="gender">Gender:</label>
-        <select id="gender" name="gender" required>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-        </select>
-        
-        <label for="first_name">First Name:</label>
-        <input type="text" id="first_name" name="first_name" required>
-        
-        <label for="last_name">Last Name:</label>
-        <input type="text" id="last_name" name="last_name" required>
-        
-        <label for="email">Email:</label>
-        <input type="email" id="email" name="email" required>
-        
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required>
-        
-        <button type="submit">Register</button>
-      </form>
-      <p>Already have an account? <a href="#" onclick="loadPage('login')">Login here</a></p>
+        <div class="auth-container">
+            <h2>Register</h2>
+            <div id="register-error" class="error-message" style="display: none;"></div>
+            <form id="register-form">
+                <div class="form-group">
+                    <label for="username">Nickname:</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="birthdate">Birth Date:</label>
+                    <input type="date" id="birthdate" name="birthdate" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="gender">Gender:</label>
+                    <select id="gender" name="gender" required>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="first_name">First Name:</label>
+                    <input type="text" id="first_name" name="first_name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="last_name">Last Name:</label>
+                    <input type="text" id="last_name" name="last_name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" name="email" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                
+                <button type="submit">Register</button>
+            </form>
+            <p>Already have an account? <a href="#" onclick="loadPage('login')">Login here</a></p>
+        </div>
     `;
 
     document.getElementById('register-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const data = {
-        username: e.target.username.value,
-        birthdate: e.target.birthdate.value,
-        gender: e.target.gender.value,
-        first_name: e.target.first_name.value,
-        last_name: e.target.last_name.value,
-        email: e.target.email.value,
-        password: e.target.password.value,
-      };
+        e.preventDefault();
+        const errorDiv = document.getElementById('register-error');
+        
+        // Clear previous error messages
+        errorDiv.style.display = 'none';
+        errorDiv.textContent = '';
 
-      fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
+        const data = {
+            username: e.target.username.value.trim(),
+            birthdate: e.target.birthdate.value,
+            gender: e.target.gender.value,
+            first_name: e.target.first_name.value.trim(),
+            last_name: e.target.last_name.value.trim(),
+            email: e.target.email.value.trim(),
+            password: e.target.password.value,
+        };
+
+        // Basic validation
+        if (!data.username || !data.email || !data.password) {
+            errorDiv.textContent = 'Please fill in all required fields';
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        })
         .then(response => response.json())
         .then(result => {
-          console.log('Register response:', result);
-          if (result.status === 'success') {
-            loadPage('login');
-          } else {
-            console.log('Registration failed: ' + (result.data ? result.data.message : 'Unknown error'));
-          }
+            if (result.status === 'success') {
+                loadPage('login');
+            } else {
+                errorDiv.textContent = result.message || 'Registration failed. Please try again.';
+                errorDiv.style.display = 'block';
+            }
         })
         .catch(error => {
-          console.error('Registration error:', error);
-          console.log('Registration failed: ' + error);
+            console.error('Registration error:', error);
+            errorDiv.textContent = 'An error occurred during registration. Please try again.';
+            errorDiv.style.display = 'block';
         });
     });
 }
