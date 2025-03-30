@@ -5,6 +5,7 @@ function loadLoginPage() {
     const mainContent = document.getElementById('main-content');
     mainContent.innerHTML = `
       <h2>Login</h2>
+      <div id="login-error" class="error-message" style="display: none; color: red; margin-bottom: 10px;"></div>
       <form id="login-form">
         <label for="identifier">Email or Nickname:</label>
         <input type="text" id="identifier" name="identifier" required>
@@ -19,6 +20,11 @@ function loadLoginPage() {
   
     document.getElementById('login-form').addEventListener('submit', function(e) {
       e.preventDefault();
+      
+      // Hide any existing error message
+      const errorDiv = document.getElementById('login-error');
+      errorDiv.style.display = 'none';
+      
       const data = {
         identifier: e.target.identifier.value,
         password: e.target.password.value,
@@ -32,18 +38,20 @@ function loadLoginPage() {
         .then(response => response.json())
         .then(result => {
           console.log('Login response:', result);
-          // Check for a success status in the response.
           if (result.status === 'success') {
             handleSuccessfulLogin(result.data);
-            // Optionally store result.data.token if needed.
-            fetchCurrentUserProfile()
+            fetchCurrentUserProfile();
           } else {
-            console.log('Login failed: ' + (result.data ? result.data.message : 'Unknown error'));
+            // Show error message
+            errorDiv.textContent = result.data?.message || 'Invalid credentials. Please try again.';
+            errorDiv.style.display = 'block';
           }
         })
         .catch(error => {
           console.error('Login error:', error);
-          console.log('Login failed: ' + error);
+          // Show error message
+          errorDiv.textContent = 'An error occurred. Please try again.';
+          errorDiv.style.display = 'block';
         });
     });
   }
