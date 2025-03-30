@@ -41,24 +41,27 @@ body {
   }
 
 .create-post-btn {
-    background-color: #4CAF50;
+    background-color: #3498db;
     color: white;
-    padding: 10px 20px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    margin-bottom: 20px;
+    padding: 12px 20px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 24px;
+    transition: background-color 0.2s;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
 }
 
 .create-post-btn:hover {
-    background-color: #45a049;
+    background-color: #2980b9;
 }
 
 #post-form {
-    background-color: #f9f9f9;
-    padding: 20px;
-    border-radius: 4px;
-    margin-bottom: 20px;
+    background-color: white;
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
 }
 
 #create-post-form {
@@ -69,9 +72,20 @@ body {
 
 #create-post-form input[type="text"],
 #create-post-form textarea {
-    padding: 8px;
+    width: 100%;
+    padding: 12px;
     border: 1px solid #ddd;
-    border-radius: 4px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-family: inherit;
+    transition: border-color 0.2s;
+}
+
+#create-post-form input[type="text"]:focus,
+#create-post-form textarea:focus {
+    border-color: #3498db;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
 }
 
 #create-post-form textarea {
@@ -79,20 +93,30 @@ body {
 }
 
 #create-post-form button {
-    padding: 8px 16px;
-    border: none;
-    border-radius: 4px;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-weight: 500;
     cursor: pointer;
+    transition: all 0.2s;
 }
 
 #create-post-form button[type="submit"] {
-    background-color: #4CAF50;
+    background-color: #3498db;
     color: white;
+    margin-right: 10px;
+}
+
+#create-post-form button[type="submit"]:hover {
+    background-color: #2980b9;
 }
 
 #create-post-form button[type="button"] {
-    background-color: #f44336;
+    background-color: #e74c3c;
     color: white;
+}
+
+#create-post-form button[type="button"]:hover {
+    background-color: #c0392b;
 }
 
 #posts-list {
@@ -171,13 +195,14 @@ body {
 }
 
 .category-tag {
-    display: inline-flex;
-    align-items: center;
-    background-color: #e0e0e0;
-    padding: 4px 8px;
+    background-color: #e1f0fa;
+    color: #3498db;
     border-radius: 16px;
-    font-size: 14px;
-    gap: 4px;
+    padding: 4px 12px;
+    font-size: 0.85rem;
+    margin-right: 6px;
+    margin-bottom: 6px;
+    display: inline-block;
 }
 
 .remove-category {
@@ -197,25 +222,22 @@ body {
 }
 
 .post-categories {
-    margin: 10px 0;
-}
-
-.category-tag {
-    background: #e0e0e0;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 0.9em;
-    margin-right: 5px;
+    margin-bottom: 16px;
 }
 
 .post-meta {
-    color: #666;
-    font-size: 0.9em;
-    margin: 10px 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.9rem;
+    color: #7f8c8d;
 }
 
 .post-meta span {
-    margin-right: 15px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
 /* Profile Container Styles */
@@ -1162,4 +1184,83 @@ h2 {
     font-size: 18px;
     margin-bottom: 30px;
     color: #555;
+}
+
+/* Feed Page Layout */
+.feed-container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* Post Cards */
+.post {
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 20px;
+  margin-bottom: 24px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.post:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* Post Title */
+.post .post-title {
+  font-size: 1.4rem;
+  margin-top: 10px;
+  margin-bottom: 12px;
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+/* Post Content Preview */
+.post p {
+  color: #555;
+  line-height: 1.5;
+  margin-bottom: 16px;
+  /* Limit preview text to 3 lines */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Loading State */
+#posts-loading {
+  text-align: center;
+  padding: 40px 0;
+  color: #7f8c8d;
+}
+
+/* Feed Page Title */
+.feed-container h2 {
+  text-align: center;
+  color: #2c3e50;
+  margin-bottom: 30px;
+  font-size: 2rem;
+  position: relative;
+}
+
+.feed-container h2:after {
+  content: '';
+  display: block;
+  width: 50px;
+  height: 3px;
+  background-color: #3498db;
+  margin: 15px auto 0;
+  border-radius: 2px;
+}
+
+/* Empty State */
+.empty-posts {
+  text-align: center;
+  padding: 40px 20px;
+  color: #7f8c8d;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  margin-top: 20px;
 }
