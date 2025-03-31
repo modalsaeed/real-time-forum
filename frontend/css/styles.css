@@ -391,12 +391,140 @@ h2 {
   padding: 20px;
 }
 
-.users-sidebar {
+/* Improved Chat Side Panel */
+.chat-side-panel {
+  position: fixed;
+  right: 0;
+  top: 60px; /* Adjust based on your navbar height */
+  bottom: 0;
   width: 250px;
-  background: #f5f5f5;
-  border-left: 1px solid #ddd;
-  padding: 20px;
+  background: white;
+  border-left: 1px solid #e0e0e0;
+  box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+  z-index: 1000;
+  transition: all 0.3s ease;
+  display: none; /* Hidden by default */
+  overflow: hidden;
+  border-top-left-radius: 8px;
+}
+
+/* When user is logged in, JS will add this class to body */
+body.user-logged-in .chat-side-panel {
+  display: block;
+}
+
+.chat-side-panel.hidden {
+  transform: translateX(100%);
+}
+
+.chat-side-panel-header {
+  background: #f8f9fa;
+  padding: 15px;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat-side-panel-header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #333;
+}
+
+.chat-toggle-btn {
+  background: none;
+  border: none;
+  color: #666;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 5px;
+}
+
+.chat-toggle-btn:hover {
+  color: #3498db;
+}
+
+/* Updated users sidebar */
+.users-sidebar {
+  width: 100%;
+  height: calc(100% - 51px); /* Account for header height */
+  background: #ffffff;
+  padding: 0;
   overflow-y: auto;
+}
+
+.user-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f0f0;
+  position: relative;
+  transition: background-color 0.2s;
+}
+
+.user-item:hover {
+  background: #f5f9fd;
+}
+
+.user-item.active {
+  background-color: #e3f2fd;
+}
+
+.user-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  margin-right: 12px;
+  border: 1px solid #eee;
+  object-fit: cover;
+}
+
+.user-info {
+  flex: 1;
+}
+
+.username {
+  display: block;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 2px;
+}
+
+.status-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transition: background-color 0.3s ease;
+}
+
+.online .status-indicator {
+  background: #2ecc71;
+  box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.2);
+}
+
+.offline .status-indicator {
+  background: #95a5a6;
+}
+
+.unread-count {
+  background: #e74c3c;
+  color: white;
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: bold;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* Empty state for user list */
+.empty-user-list {
+  padding: 30px 15px;
+  text-align: center;
+  color: #7f8c8d;
+  font-style: italic;
 }
 
 .user-item {

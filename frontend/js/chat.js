@@ -9,8 +9,12 @@ async function initChatSocket() {
   const userId = await getCurrentUserId();
   if (!userId) {
     console.error('Failed to initialize chat - could not get user ID');
+    document.body.classList.remove('user-logged-in');
     return;
   }
+
+  // User is logged in, show chat panel
+  document.body.classList.add('user-logged-in');
 
   chatSocket = new WebSocket('ws://localhost:8080/api/chat');
 
@@ -495,15 +499,21 @@ async function updateUserList(users) {
   
   if (!currentUserId) return;
 
-  users.forEach(userData => {
-    if (parseInt(userData.user.id) === parseInt(currentUserId)) return;
+  // Filter out current user
+  const otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
+  
+  if (otherUsers.length === 0) {
+    userListContainer.innerHTML = '<div class="empty-user-list">No other users online</div>';
+    return;
+  }
 
+  otherUsers.forEach(userData => {
     const userElement = document.createElement('div');
     userElement.className = `user-item ${userData.status}`;
     userElement.dataset.userId = userData.user.id;
 
     userElement.innerHTML = `
-      <img src="${userData.user.image_path}" alt="${userData.user.username}" class="user-avatar">
+      <img src="${userData.user.image_path || 'assets/default-avatar.png'}" alt="${userData.user.username}" class="user-avatar">
       <div class="user-info">
         <span class="username">${userData.user.username}</span>
         ${userData.unread_count > 0 ? `<span class="unread-count">${userData.unread_count}</span>` : ''}
@@ -515,6 +525,65 @@ async function updateUserList(users) {
     userListContainer.appendChild(userElement);
   });
 }
+
+// Add this function to initialize the chat panel
+function initChatPanel() {
+  // Create chat panel if it doesn't exist
+  if (!document.querySelector('.chat-side-panel')) {
+    const chatPanel = document.createElement('div');
+    chatPanel.className = 'chat-side-panel';
+    
+    chatPanel.innerHTML = `
+      <div class="chat-side-panel-header">
+        <h3>Online Users</h3>
+        <button class="chat-toggle-btn" id="chat-toggle-btn" title="Toggle chat panel">
+          &times;
+        </button>
+      </div>
+      <div class="users-sidebar" id="online-users">
+        <div class="empty-user-list">No users online</div>
+      </div>
+    `;
+    
+    document.body.appendChild(chatPanel);
+    
+    // Add toggle functionality
+    const toggleBtn = document.getElementById('chat-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function() {
+        chatPanel.classList.toggle('hidden');
+      });
+    }
+  }
+  
+  // Check if user is logged in and show/hide accordingly
+  getCurrentUserId().then(userId => {
+    if (userId) {
+      document.body.classList.add('user-logged-in');
+      reinitializeUserList();
+    } else {
+      document.body.classList.remove('user-logged-in');
+    }
+  });
+}
+
+// Call this function when the document is loaded
+document.addEventListener('DOMContentLoaded', function() {
+  initChatPanel();
+  
+  // Listen for login/logout events
+  document.addEventListener('user:login', function() {
+    initChatPanel();
+    initChatSocket();
+  });
+  
+  document.addEventListener('user:logout', function() {
+    document.body.classList.remove('user-logged-in');
+    if (chatSocket) {
+      chatSocket.close();
+    }
+  });
+});
 
 // Modify the closePrivateChat function
 function closePrivateChat(userId) {
