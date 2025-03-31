@@ -18,10 +18,20 @@
   </main>
   
   <!-- Chat Side Panel -->
-  <div id="chat-side-panel" class="chat-side-panel hidden">
-    <div class="users-sidebar">
-      <h3 style="text-align: center;">Online Users</h3>
-      <div id="online-users"></div>
+  <div id="chat-side-panel" class="chat-side-panel">
+    <div class="chat-side-panel-header">
+      <h3>Online Users</h3>
+    </div>
+    <div class="sort-controls">
+      <button id="sort-alpha-asc" class="sort-btn" title="Sort A-Z">
+        <span>A→Z</span>
+      </button>
+      <button id="sort-alpha-desc" class="sort-btn" title="Sort Z-A">
+        <span>Z→A</span>
+      </button>
+    </div>
+    <div class="users-sidebar" id="online-users">
+      <div class="empty-user-list">No users online</div>
     </div>
   </div>
 

@@ -3,6 +3,7 @@ let userListTimeout;
 let reconnectInterval = 5000; // 5 sec for reconnection attempts
 let activeChatWindow = null;
 let chatWindows = new Map(); // Store all chat windows
+let currentSortOrder = 'default'; // default, alpha-asc, alpha-desc
 
 // Initialize the WebSocket connection
 async function initChatSocket() {
@@ -538,7 +539,14 @@ async function updateUserList(users) {
   if (!currentUserId) return;
 
   // Filter out current user
-  const otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
+  let otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
+  
+  // Apply sorting based on currentSortOrder
+  if (currentSortOrder === 'alpha-asc') {
+    otherUsers.sort((a, b) => a.user.username.localeCompare(b.user.username));
+  } else if (currentSortOrder === 'alpha-desc') {
+    otherUsers.sort((a, b) => b.user.username.localeCompare(a.user.username));
+  }
   
   if (otherUsers.length === 0) {
     userListContainer.innerHTML = '<div class="empty-user-list">No other users online</div>';
@@ -564,45 +572,68 @@ async function updateUserList(users) {
   });
 }
 
-// Add this function to initialize the chat panel
+// Replace the initChatPanel function with this version
+
 function initChatPanel() {
-  // Create chat panel if it doesn't exist
-  if (!document.querySelector('.chat-side-panel')) {
-    const chatPanel = document.createElement('div');
-    chatPanel.className = 'chat-side-panel';
-    
-    chatPanel.innerHTML = `
-      <div class="chat-side-panel-header">
-        <h3 style="text-align: center;">Online Users</h3>
-        <button class="chat-toggle-btn" id="chat-toggle-btn" title="Toggle chat panel">
-          &times;
-        </button>
-      </div>
-      <div class="users-sidebar" id="online-users">
-        <div class="empty-user-list">No users online</div>
-      </div>
-    `;
-    
-    document.body.appendChild(chatPanel);
-    
-    // Add toggle functionality
-    const toggleBtn = document.getElementById('chat-toggle-btn');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', function() {
-        chatPanel.classList.toggle('hidden');
-      });
-    }
+  const chatPanel = document.getElementById('chat-side-panel');
+  
+  if (!chatPanel) {
+    console.error('Chat panel not found in DOM');
+    return;
+  }
+  
+  // Remove the chat-toggle-btn code since we don't want this functionality anymore
+  
+  // Add sort button event listeners to existing buttons
+  const sortAscBtn = document.getElementById('sort-alpha-asc');
+  const sortDescBtn = document.getElementById('sort-alpha-desc');
+  
+  if (sortAscBtn) {
+    sortAscBtn.addEventListener('click', function() {
+      setSortOrder('alpha-asc');
+    });
+  } else {
+    console.error('Sort A-Z button not found');
+  }
+  
+  if (sortDescBtn) {
+    sortDescBtn.addEventListener('click', function() {
+      setSortOrder('alpha-desc');
+    });
+  } else {
+    console.error('Sort Z-A button not found');
   }
   
   // Check if user is logged in and show/hide accordingly
   getCurrentUserId().then(userId => {
     if (userId) {
       document.body.classList.add('user-logged-in');
+      // Remove the hidden class to make sure the panel is visible
+      chatPanel.classList.remove('hidden');
       reinitializeUserList();
     } else {
       document.body.classList.remove('user-logged-in');
     }
   });
+}
+
+// Add a function to handle sort order changes
+function setSortOrder(order) {
+  currentSortOrder = order;
+  
+  // Update active button styles
+  document.querySelectorAll('.sort-btn').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  
+  if (order === 'alpha-asc') {
+    document.getElementById('sort-alpha-asc').classList.add('active');
+  } else if (order === 'alpha-desc') {
+    document.getElementById('sort-alpha-desc').classList.add('active');
+  }
+  
+  // Refresh the user list with the new sort order
+  requestUserList();
 }
 
 // Call this function when the document is loaded

@@ -391,7 +391,7 @@ h2 {
   padding: 20px;
 }
 
-/* Update the chat side panel container */
+/* Update the chat side panel styles */
 .chat-side-panel {
   position: fixed;
   right: 0;
@@ -402,47 +402,26 @@ h2 {
   border-left: 1px solid #ddd;
   box-shadow: -2px 0 5px rgba(0,0,0,0.1);
   z-index: 1000;
-  transition: transform 0.3s ease;
-  padding: 0; /* Reset padding */
   overflow: hidden;
   border-radius: 8px 0 0 0;
+  /* Remove the transform transition since we won't be hiding it */
 }
 
-.chat-side-panel.hidden {
-  transform: translateX(100%);
-}
-
+/* Center the header text since we removed the button */
 .chat-side-panel-header {
-  background: #f8f9fa;
-  padding: 20px 24px; 
-  border-bottom: 1px solid #e0e0e0;
   display: flex;
+  justify-content: center;
   align-items: center;
-  justify-content: space-between;
-  position: relative;
+  padding: 12px 16px;
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
 }
 
 .chat-side-panel-header h3 {
-  color: #2c3e50;
-  font-size: 18px;
   margin: 0;
-  width: 100%;
+  font-size: 16px;
+  color: #333;
   text-align: center;
-  position: absolute;
-  left: 0;
-  right: 0;
-}
-
-.chat-toggle-btn {
-  background: none;
-  border: none;
-  color: #666;
-  cursor: pointer;
-  font-size: 18px;
-  padding: 5px;
-  position: relative;
-  z-index: 1;
-  margin-left: auto;
 }
 
 /* Updated user items with more padding */
@@ -1437,6 +1416,47 @@ h2 {
   background-color: #f9f9f9;
   border-radius: 8px;
   margin-top: 20px;
+}
+
+/* Add these styles for the sort controls */
+.sort-controls {
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px;
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #e0e0e0;
+  gap: 8px;
+}
+
+.sort-btn {
+  background-color: #f1f1f1;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #555;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sort-btn:hover {
+  background-color: #e9e9e9;
+  border-color: #ccc;
+}
+
+/* Make sure this is added after the existing .sort-btn styles */
+
+.sort-btn.active {
+  background-color: #3498db;
+  color: white;
+  border-color: #2980b9;
+}
+
+.sort-btn span {
+  font-weight: 600;
 }
 
 /* Add this after your existing chat message styles */
