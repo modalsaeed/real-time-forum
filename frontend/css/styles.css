@@ -468,6 +468,13 @@ h2 {
   max-height: calc(100% - 90px);
 }
 
+.chat-messages .loading-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-top-color: #3498db;
+}
+
 .private-chat-form {
   display: flex;
   padding: 10px;
@@ -557,9 +564,83 @@ h2 {
     animation: spin 1s linear infinite;
 }
 
+.loading-indicator {
+  width: 100%;
+  text-align: center;
+  padding: 10px 0;
+}
+
 @keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
+}
+
+.chat-message {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  max-width: 80%;
+  word-wrap: break-word;
+  clear: both;
+}
+
+.chat-message.my-message {
+  background-color: #e3f2fd;
+  margin-right: 20%;
+  margin-left: 0;
+  text-align: left;
+  float: left;
+}
+
+.chat-message.other-message {
+  background-color: #f5f5f5;
+  margin-left: 20%;
+  margin-right: 0;
+  text-align: right;
+  float: right;
+}
+
+.chat-message .timestamp {
+  display: block;
+  font-size: 0.7rem;
+  color: #999;
+  margin-top: 4px;
+}
+
+.info-message {
+  text-align: center;
+  padding: 10px;
+  margin: 10px 0;
+  color: #666;
+  font-style: italic;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+
+.chat-messages .loading-indicator {
+  padding: 8px 0;
+  text-align: center;
+  background-color: #f0f8ff;
+  border-radius: 8px;
+  margin: 5px auto;
+  width: 90%;
+}
+
+.loading-indicator .loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-top-color: #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  display: inline-block;
+}
+
+.chat-messages::after {
+  content: "";
+  display: table;
+  clear: both;
 }
 
 .chat-message.my-message {

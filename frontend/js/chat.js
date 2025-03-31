@@ -84,24 +84,22 @@ async function getUsernameById(userId) {
   }
 }
 
-// Add this new function to fetch chat history
-async function fetchChatHistory(otherUserId) {
+// Modify fetchChatHistory to support pagination
+async function fetchChatHistory(otherUserId, page = 1) {
   try {
     // Make sure we have a valid user ID
     if (!otherUserId) {
       console.error('Invalid user ID for fetching chat history');
-      return [];
+      return { messages: [], pagination: null };
     }
     
-    console.log(`Fetching chat history for user: ${otherUserId}`);
+    console.log(`Fetching chat history for user: ${otherUserId}, page: ${page}`);
     
-    // Use the correct API endpoint that works
-    const response = await fetchWithAuth(`/api/messages?otherUserId=${otherUserId}`, {
+    const response = await fetchWithAuth(`/api/messages?otherUserId=${otherUserId}&page=${page}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json'
       },
-      // Make sure cookies are sent for authentication if needed
       credentials: 'include'
     });
     
@@ -111,62 +109,331 @@ async function fetchChatHistory(otherUserId) {
     }
     
     const data = await response.json();
-    console.log('Response data:', data); // Log the actual response
+    console.log('Response data:', data);
     
-    // Check if the data has messages directly
-    if (Array.isArray(data)) {
-      return data;
-    }
-    
-    // Or if it's wrapped in a data structure
-    if (data.status === 'success' && data.messages) {
-      return data.messages;
-    } else if (data.data && Array.isArray(data.data)) {
-      return data.data;
-    } else if (data.messages && Array.isArray(data.messages)) {
-      return data.messages;
-    }
-    
-    console.error('Unexpected response format:', data);
-    throw new Error('Failed to fetch chat history - unexpected response format');
+    // Return both messages and pagination info
+    return {
+      messages: data.messages || [],
+      pagination: data.pagination || null
+    };
   } catch (error) {
     console.error('Error fetching chat history:', error);
-    return [];
+    return { messages: [], pagination: null };
   }
 }
 
-// Update the displayChatMessage function
+// Store pagination state for each chat
+const chatPaginationState = new Map();
+
+// Initialize pagination state for a chat
+function initChatPagination(userId) {
+  chatPaginationState.set(userId, {
+    currentPage: 1,
+    hasMore: true,
+    isLoading: false
+  });
+}
+
+// Modify openPrivateChat function to include infinite scroll
+async function openPrivateChat(user) {
+  // Hide current active chat if exists
+  if (activeChatWindow) {
+    activeChatWindow.style.display = 'none';
+  }
+
+  let chatWindow = chatWindows.get(user.id);
+  
+  if (!chatWindow) {
+    chatWindow = document.createElement('div');
+    chatWindow.className = `private-chat private-chat-${user.id}`;
+    chatWindow.dataset.userId = user.id;
+    chatWindow.style.right = '270px';
+
+    chatWindow.innerHTML = `
+      <div class="chat-header">
+        <span class="username">${user.username}</span>
+        <button class="close-chat" onclick="closePrivateChat(${user.id})">×</button>
+      </div>
+      <div class="chat-messages" id="chat-messages-${user.id}">
+        <div class="loading-indicator" style="display: none;">
+          <div class="loading-spinner"></div>
+        </div>
+      </div>
+      <form class="private-chat-form">
+        <input type="text" placeholder="Type your message" required>
+        <button type="submit">Send</button>
+      </form>
+    `;
+
+    document.body.appendChild(chatWindow);
+    chatWindows.set(user.id, chatWindow);
+    
+    // Add form submit event listener
+    chatWindow.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = e.target.querySelector('input');
+      sendMessage(user.id, input.value);
+      input.value = '';
+    });
+
+    // Initialize pagination state
+    initChatPagination(user.id);
+
+    // Add scroll event listener for infinite scroll
+    const chatMessages = chatWindow.querySelector('.chat-messages');
+    chatMessages.addEventListener('scroll', function() {
+      handleChatScroll(user.id, this);
+    });
+
+    // Load initial chat history
+    await loadInitialChatHistory(user.id, chatMessages);
+  }
+
+  // Show the selected chat window and set it as active
+  chatWindow.style.display = 'block';
+  activeChatWindow = chatWindow;
+}
+
+// Load initial chat history
+async function loadInitialChatHistory(userId, chatContainer) {
+  // Show loading indicator
+  const loadingIndicator = chatContainer.querySelector('.loading-indicator');
+  if (loadingIndicator) loadingIndicator.style.display = 'block';
+  
+  try {
+    const { messages, pagination } = await fetchChatHistory(userId, 1);
+    console.log("Initial chat history pagination:", pagination);
+    
+    // Clear chat container (except loading indicator)
+    Array.from(chatContainer.children).forEach(child => {
+      if (!child.classList.contains('loading-indicator')) {
+        child.remove();
+      }
+    });
+    
+    // Update pagination state
+    if (pagination) {
+      chatPaginationState.set(userId, {
+        currentPage: pagination.currentPage,
+        // Make sure hasMore is correctly set
+        hasMore: pagination.hasMore || (pagination.currentPage < pagination.totalPages),
+        isLoading: false,
+        totalPages: pagination.totalPages
+      });
+      console.log("Set initial pagination state:", chatPaginationState.get(userId));
+    }
+    
+    const currentUserId = await getCurrentUserId();
+    
+    if (!messages || messages.length === 0) {
+      const noMessagesDiv = document.createElement('div');
+      noMessagesDiv.className = 'info-message';
+      noMessagesDiv.textContent = 'No previous messages';
+      chatContainer.appendChild(noMessagesDiv);
+    } else {
+      console.log(`Displaying ${messages.length} messages`);
+      // Sort messages by timestamp
+      messages.sort((a, b) => {
+        const dateA = new Date(a.created_at || a.timestamp || 0);
+        const dateB = new Date(b.created_at || b.timestamp || 0);
+        return dateA - dateB;
+      });
+      
+      // Display messages
+      for (const message of messages) {
+        await appendChatMessage(message, currentUserId, chatContainer);
+      }
+    }
+    
+    // Scroll to bottom
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  } catch (error) {
+    console.error('Error loading initial chat history:', error);
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-message';
+    errorDiv.textContent = `Failed to load messages: ${error.message}`;
+    chatContainer.appendChild(errorDiv);
+  } finally {
+    // Hide loading indicator
+    if (loadingIndicator) loadingIndicator.style.display = 'none';
+  }
+}
+
+// Handle chat scroll for infinite loading
+async function handleChatScroll(userId, chatContainer) {
+  // Check if we're near the top of the chat container
+  if (chatContainer.scrollTop < 20) {
+    console.log("Near top of chat, scrollTop:", chatContainer.scrollTop);
+    const paginationState = chatPaginationState.get(userId);
+    
+    // Debug pagination state
+    console.log("Pagination state:", paginationState);
+    
+    // Only fetch if we have more pages and aren't already loading
+    if (paginationState && paginationState.hasMore && !paginationState.isLoading) {
+      console.log("Loading older messages...");
+      await loadOlderMessages(userId, chatContainer);
+    }
+  }
+}
+
+// Load older messages function
+async function loadOlderMessages(userId, chatContainer) {
+  const paginationState = chatPaginationState.get(userId);
+  if (!paginationState || paginationState.isLoading) return;
+  
+  // Set loading state
+  paginationState.isLoading = true;
+  chatPaginationState.set(userId, paginationState);
+  
+  // Save current scroll height to maintain position
+  const scrollHeight = chatContainer.scrollHeight;
+  const scrollPosition = chatContainer.scrollTop;
+  console.log(`Before loading: scrollHeight=${scrollHeight}, scrollTop=${scrollPosition}`);
+  
+  // Show loading indicator at the top
+  const loadingIndicator = chatContainer.querySelector('.loading-indicator');
+  if (loadingIndicator) {
+    loadingIndicator.style.display = 'block';
+    chatContainer.insertBefore(loadingIndicator, chatContainer.firstChild);
+  }
+  
+  try {
+    // Fetch older messages (next page)
+    const nextPage = paginationState.currentPage + 1;
+    console.log(`Fetching page ${nextPage} for user ${userId}`);
+    const { messages, pagination } = await fetchChatHistory(userId, nextPage);
+    
+    if (messages && messages.length > 0) {
+      console.log(`Received ${messages.length} older messages`);
+      const currentUserId = await getCurrentUserId();
+      
+      // Sort messages by timestamp (oldest first)
+      messages.sort((a, b) => {
+        const dateA = new Date(a.created_at || a.timestamp || 0);
+        const dateB = new Date(b.created_at || b.timestamp || 0);
+        return dateA - dateB;
+      });
+      
+      // Create a document fragment to reduce DOM operations
+      const fragment = document.createDocumentFragment();
+      
+      // Prep message elements
+      for (const message of messages) {
+        const messageElement = await createMessageElement(message, currentUserId);
+        fragment.appendChild(messageElement);
+      }
+      
+      // Insert at the top of the messages (before first message)
+      const firstMessage = Array.from(chatContainer.children).find(
+        child => child.classList.contains('chat-message')
+      );
+      
+      if (firstMessage) {
+        console.log("Inserting messages before first existing message");
+        chatContainer.insertBefore(fragment, firstMessage);
+      } else {
+        console.log("No existing messages found, appending to container");
+        chatContainer.appendChild(fragment);
+      }
+      
+      // Update pagination state
+      if (pagination) {
+        console.log("Pagination info:", pagination);
+        chatPaginationState.set(userId, {
+          currentPage: pagination.currentPage,
+          // Make sure we correctly determine if there are more messages
+          hasMore: pagination.hasMore || (pagination.currentPage < pagination.totalPages),
+          isLoading: false,
+          totalPages: pagination.totalPages
+        });
+      } else {
+        // If no pagination info, assume no more messages
+        console.log("No pagination info returned");
+        paginationState.currentPage = nextPage;
+        paginationState.hasMore = false;
+        paginationState.isLoading = false;
+        chatPaginationState.set(userId, paginationState);
+      }
+      
+      // Important: Wait for DOM to update before adjusting scroll
+      setTimeout(() => {
+        // Calculate scroll adjustment to maintain relative position
+        const newScrollHeight = chatContainer.scrollHeight;
+        const newScrollPosition = newScrollHeight - scrollHeight + scrollPosition;
+        console.log(`After loading: new scrollHeight=${newScrollHeight}, setting scrollTop=${newScrollPosition}`);
+        chatContainer.scrollTop = newScrollPosition;
+      }, 0);
+    } else {
+      console.log("No more messages available");
+      // No more messages
+      paginationState.hasMore = false;
+      paginationState.isLoading = false;
+      chatPaginationState.set(userId, paginationState);
+    }
+  } catch (error) {
+    console.error('Error loading older messages:', error);
+    
+    // Show error message
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-message';
+    errorDiv.textContent = 'Failed to load older messages. Try again later.';
+    chatContainer.insertBefore(errorDiv, chatContainer.firstChild);
+    
+    // Reset loading state
+    paginationState.isLoading = false;
+    chatPaginationState.set(userId, paginationState);
+  } finally {
+    // Hide loading indicator
+    if (loadingIndicator) loadingIndicator.style.display = 'none';
+  }
+}
+
+// Create message element
+async function createMessageElement(message, currentUserId) {
+  const messageElement = document.createElement('div');
+  // Make sure we're comparing the same data types (string vs number)
+  const isMyMessage = String(message.sender_id) === String(currentUserId);
+  messageElement.className = `chat-message ${isMyMessage ? 'my-message' : 'other-message'}`;
+  
+  const displayName = isMyMessage ? 'Me' : await getUsernameById(message.sender_id);
+  const timestamp = message.created_at || message.timestamp || new Date().toISOString();
+  const formattedTime = new Date(timestamp).toLocaleTimeString();
+  
+  messageElement.innerHTML = `
+    <strong>${displayName}</strong>: ${message.content}
+    <span class="timestamp">${formattedTime}</span>
+  `;
+  
+  return messageElement;
+}
+
+// Append a message to chat container
+async function appendChatMessage(message, currentUserId, chatContainer) {
+  const messageElement = await createMessageElement(message, currentUserId);
+  chatContainer.appendChild(messageElement);
+}
+
+// Update displayChatMessage to use appendChatMessage
 async function displayChatMessage(data) {
   const currentUserId = await getCurrentUserId();
-  let chatMessages;
   
   // Find the correct chat window based on the other user's ID
   const otherUserId = data.sender_id === currentUserId ? data.receiver_id : data.sender_id;
   const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
   
-  if (privateChatWindow) {
-    chatMessages = privateChatWindow.querySelector('.chat-messages');
+  if (!privateChatWindow) {
+    console.error('Chat window not found');
+    return;
   }
-
+  
+  const chatMessages = privateChatWindow.querySelector('.chat-messages');
   if (!chatMessages) {
     console.error('Chat messages container not found');
     return;
   }
 
-  let displayName;
-  if (data.sender_id === currentUserId) {
-    displayName = 'Me';
-  } else {
-    displayName = await getUsernameById(data.sender_id);
-  }
-
-  const messageElement = document.createElement('div');
-  messageElement.className = `chat-message ${data.sender_id === currentUserId ? 'my-message' : 'other-message'}`;
-
-  const formattedTime = new Date(data.created_at).toLocaleTimeString();
-  messageElement.innerHTML = `<strong>${displayName}</strong>: ${data.content} <span class="timestamp">${formattedTime}</span>`;
-
-  chatMessages.appendChild(messageElement);
+  await appendChatMessage(data, currentUserId, chatMessages);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
@@ -220,105 +487,6 @@ async function updateUserList(users) {
     userElement.addEventListener('click', () => openPrivateChat(userData.user));
     userListContainer.appendChild(userElement);
   });
-}
-
-// Modify the openPrivateChat function to include message history
-async function openPrivateChat(user) {
-  // Hide current active chat if exists
-  if (activeChatWindow) {
-    activeChatWindow.style.display = 'none';
-  }
-
-  let chatWindow = chatWindows.get(user.id);
-  
-  if (!chatWindow) {
-    chatWindow = document.createElement('div');
-    chatWindow.className = `private-chat private-chat-${user.id}`;
-    chatWindow.dataset.userId = user.id;
-    chatWindow.style.right = '270px';
-
-    chatWindow.innerHTML = `
-      <div class="chat-header">
-        <span class="username">${user.username}</span>
-        <button class="close-chat" onclick="closePrivateChat(${user.id})">×</button>
-      </div>
-      <div class="chat-messages" id="chat-messages-${user.id}"></div>
-      <form class="private-chat-form">
-        <input type="text" placeholder="Type your message" required>
-        <button type="submit">Send</button>
-      </form>
-    `;
-
-    document.body.appendChild(chatWindow);
-    chatWindows.set(user.id, chatWindow);
-    
-    // Add form submit event listener
-    chatWindow.querySelector('form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = e.target.querySelector('input');
-      sendMessage(user.id, input.value);
-      input.value = '';
-    });
-
-    // Load chat history
-    const chatMessages = chatWindow.querySelector('.chat-messages');
-    
-    // Display loading indicator
-    chatMessages.innerHTML = '<div class="loading-messages">Loading messages...</div>';
-    
-    try {
-      console.log(`Fetching chat history for user ${user.id}`);
-      const messages = await fetchChatHistory(user.id);
-      console.log(`Retrieved ${messages ? messages.length : 0} messages`);
-      
-      const currentUserId = await getCurrentUserId();
-      
-      // Clear loading indicator
-      chatMessages.innerHTML = '';
-      
-      if (!messages || messages.length === 0) {
-        chatMessages.innerHTML = '<div class="info-message">No previous messages</div>';
-        return;
-      }
-      
-      // Sort messages by timestamp
-      messages.sort((a, b) => {
-        const dateA = new Date(a.created_at || a.timestamp || 0);
-        const dateB = new Date(b.created_at || b.timestamp || 0);
-        return dateA - dateB;
-      });
-      
-      // Display each message
-      for (const message of messages) {
-        console.log('Processing message:', message);
-        const messageElement = document.createElement('div');
-        // Make sure we're comparing the same data types (string vs number)
-        const isMyMessage = String(message.sender_id) === String(currentUserId);
-        messageElement.className = `chat-message ${isMyMessage ? 'my-message' : 'other-message'}`;
-        
-        const displayName = isMyMessage ? 'Me' : await getUsernameById(message.sender_id);
-        const timestamp = message.created_at || message.timestamp || new Date().toISOString();
-        const formattedTime = new Date(timestamp).toLocaleTimeString();
-        
-        messageElement.innerHTML = `
-          <strong>${displayName}</strong>: ${message.content}
-          <span class="timestamp">${formattedTime}</span>
-        `;
-        
-        chatMessages.appendChild(messageElement);
-      }
-      
-      // Scroll to bottom
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    } catch (error) {
-      console.error('Error displaying chat history:', error);
-      chatMessages.innerHTML = `<div class="error-message">Failed to load messages: ${error.message}</div>`;
-    }
-  }
-
-  // Show the selected chat window and set it as active
-  chatWindow.style.display = 'block';
-  activeChatWindow = chatWindow;
 }
 
 // Modify the closePrivateChat function
