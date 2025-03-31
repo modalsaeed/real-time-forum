@@ -4,6 +4,7 @@ let reconnectInterval = 5000; // 5 sec for reconnection attempts
 let activeChatWindow = null;
 let chatWindows = new Map(); // Store all chat windows
 let currentSortOrder = 'default'; // default, alpha-asc, alpha-desc
+let lastUserListJSON = ''; // Store the last user list received to prevent redundant updates
 
 // Initialize the WebSocket connection
 async function initChatSocket() {
@@ -61,13 +62,18 @@ async function initChatSocket() {
 
 // Re-request the user list when navigating to a valid page
 function reinitializeUserList() {
-    if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
-        console.log('Reinitializing user list...');
-        requestUserList();
+  if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+    console.log('Reinitializing user list...');
+    requestUserList();
+  } else {
+    // Only reconnect if we don't have an active connection or pending connection
+    if (!chatSocket || (chatSocket.readyState !== WebSocket.CONNECTING)) {
+      console.log('WebSocket not open. Reconnecting...');
+      initChatSocket();
     } else {
-        console.log('WebSocket not open. Reconnecting...');
-        initChatSocket();
+      console.log('WebSocket connection already in progress...');
     }
+  }
 }
 
 // Listen for page navigation events
@@ -523,16 +529,35 @@ async function sendMessage(receiverId, message) {
   }));
 }
 
-// Request user list
-function requestUserList() {
+// Replace the requestUserList function with a throttled version
+const throttledRequestUserList = window.throttle(function() {
   if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
     chatSocket.send(JSON.stringify({ type: 'user_list_request' }));
   }
+}, 2000); // Only allow one request every 2 seconds
+
+// Update the original function to use the throttled version
+function requestUserList() {
+  throttledRequestUserList();
 }
 
-// Update the online user list
-async function updateUserList(users) {
+// Update the updateUserList function to accept a force parameter
+async function updateUserList(users, force = false) {
+  // Convert the current users data to JSON for comparison
+  const currentUsersJSON = JSON.stringify(users);
+  
+  // If the user list hasn't changed and we're not forcing an update, don't update the DOM
+  if (currentUsersJSON === lastUserListJSON && !force) {
+    console.log('User list unchanged, skipping update');
+    return;
+  }
+  
+  // Store this user list for future comparison
+  lastUserListJSON = currentUsersJSON;
+  
   const userListContainer = document.getElementById('online-users');
+  if (!userListContainer) return;
+  
   userListContainer.innerHTML = '';
   const currentUserId = await getCurrentUserId();
   
@@ -542,9 +567,12 @@ async function updateUserList(users) {
   let otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
   
   // Apply sorting based on currentSortOrder
+  console.log(`Applying sort order: ${currentSortOrder}`);
   if (currentSortOrder === 'alpha-asc') {
+    console.log('Sorting usernames A-Z');
     otherUsers.sort((a, b) => a.user.username.localeCompare(b.user.username));
   } else if (currentSortOrder === 'alpha-desc') {
+    console.log('Sorting usernames Z-A');
     otherUsers.sort((a, b) => b.user.username.localeCompare(a.user.username));
   }
   
@@ -572,36 +600,13 @@ async function updateUserList(users) {
   });
 }
 
-// Replace the initChatPanel function with this version
-
+// Replace the existing initChatPanel function with this simplified version
 function initChatPanel() {
   const chatPanel = document.getElementById('chat-side-panel');
   
   if (!chatPanel) {
     console.error('Chat panel not found in DOM');
     return;
-  }
-  
-  // Remove the chat-toggle-btn code since we don't want this functionality anymore
-  
-  // Add sort button event listeners to existing buttons
-  const sortAscBtn = document.getElementById('sort-alpha-asc');
-  const sortDescBtn = document.getElementById('sort-alpha-desc');
-  
-  if (sortAscBtn) {
-    sortAscBtn.addEventListener('click', function() {
-      setSortOrder('alpha-asc');
-    });
-  } else {
-    console.error('Sort A-Z button not found');
-  }
-  
-  if (sortDescBtn) {
-    sortDescBtn.addEventListener('click', function() {
-      setSortOrder('alpha-desc');
-    });
-  } else {
-    console.error('Sort Z-A button not found');
   }
   
   // Check if user is logged in and show/hide accordingly
@@ -619,6 +624,7 @@ function initChatPanel() {
 
 // Add a function to handle sort order changes
 function setSortOrder(order) {
+  console.log(`Setting sort order to: ${order}`);
   currentSortOrder = order;
   
   // Update active button styles
@@ -627,20 +633,66 @@ function setSortOrder(order) {
   });
   
   if (order === 'alpha-asc') {
-    document.getElementById('sort-alpha-asc').classList.add('active');
+    const ascBtn = document.getElementById('sort-alpha-asc');
+    if (ascBtn) {
+      console.log('Setting alpha-asc button active');
+      ascBtn.classList.add('active');
+    }
   } else if (order === 'alpha-desc') {
-    document.getElementById('sort-alpha-desc').classList.add('active');
+    const descBtn = document.getElementById('sort-alpha-desc');
+    if (descBtn) {
+      console.log('Setting alpha-desc button active');
+      descBtn.classList.add('active');
+    }
   }
   
-  // Refresh the user list with the new sort order
+  // Force refresh the user list with the new sort order
+  console.log('Requesting updated user list with new sort order');
+  if (lastUserListJSON) {
+    // If we have a cached list, reuse it to immediately apply sorting
+    try {
+      const users = JSON.parse(lastUserListJSON);
+      updateUserList(users, true); // true = force update regardless of cache
+    } catch (e) {
+      console.error('Error parsing cached user list, fetching new one');
+    }
+  }
   requestUserList();
 }
 
-// Call this function when the document is loaded
+// Replace the event listeners at the bottom of the file with this version
 document.addEventListener('DOMContentLoaded', function() {
+  console.log('Chat.js DOM loaded - initializing chat panel');
+  
+  // Initialize event listeners for sort buttons - ONLY attach them once here
+  const sortAscBtn = document.getElementById('sort-alpha-asc');
+  const sortDescBtn = document.getElementById('sort-alpha-desc');
+  
+  // Clear any existing listeners using cloneNode (a reliable way to clear event listeners)
+  if (sortAscBtn) {
+    const newSortAscBtn = sortAscBtn.cloneNode(true);
+    sortAscBtn.parentNode.replaceChild(newSortAscBtn, sortAscBtn);
+    
+    newSortAscBtn.addEventListener('click', function() {
+      console.log('Sort A-Z clicked');
+      setSortOrder('alpha-asc');
+    });
+  }
+  
+  if (sortDescBtn) {
+    const newSortDescBtn = sortDescBtn.cloneNode(true);
+    sortDescBtn.parentNode.replaceChild(newSortDescBtn, sortDescBtn);
+    
+    newSortDescBtn.addEventListener('click', function() {
+      console.log('Sort Z-A clicked');
+      setSortOrder('alpha-desc');
+    });
+  }
+  
+  // Initialize chat panel once
   initChatPanel();
   
-  // Listen for login/logout events
+  // Keep the login/logout event handlers
   document.addEventListener('user:login', function() {
     initChatPanel();
     initChatSocket();
