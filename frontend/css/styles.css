@@ -1317,3 +1317,26 @@ h2 {
   border-radius: 8px;
   margin-top: 20px;
 }
+
+/* Add this after your existing chat message styles */
+
+@keyframes highlightNewMessage {
+  0% { background-color: rgba(255, 248, 225, 0.9); }
+  100% { background-color: inherit; }
+}
+
+.chat-message.new-loaded-message {
+  animation: highlightNewMessage 2s ease-out;
+}
+
+/* Improved info message for beginning of conversation */
+.info-message.history-end {
+  background-color: #f0f8ff;
+  color: #3498db;
+  font-style: italic;
+  padding: 8px;
+  margin: 8px 0;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 0.85rem;
+}

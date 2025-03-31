@@ -134,7 +134,7 @@ function initChatPagination(userId) {
   });
 }
 
-// Modify openPrivateChat function to include infinite scroll
+// Modify openPrivateChat function to use debounced scroll handler
 async function openPrivateChat(user) {
   // Hide current active chat if exists
   if (activeChatWindow) {
@@ -179,11 +179,15 @@ async function openPrivateChat(user) {
     // Initialize pagination state
     initChatPagination(user.id);
 
-    // Add scroll event listener for infinite scroll
+    // Add scroll event listener with debouncing for better performance
     const chatMessages = chatWindow.querySelector('.chat-messages');
-    chatMessages.addEventListener('scroll', function() {
-      handleChatScroll(user.id, this);
-    });
+    
+    // Use window.debounce from utils.js
+    const debouncedScrollHandler = window.debounce(function() {
+      handleChatScroll(user.id, chatMessages);
+    }, 150); // 150ms debounce delay
+    
+    chatMessages.addEventListener('scroll', debouncedScrollHandler);
 
     // Load initial chat history
     await loadInitialChatHistory(user.id, chatMessages);
@@ -259,39 +263,40 @@ async function loadInitialChatHistory(userId, chatContainer) {
   }
 }
 
-// Handle chat scroll for infinite loading
+// Modify handleChatScroll to use throttled loadOlderMessages
 async function handleChatScroll(userId, chatContainer) {
   // Check if we're near the top of the chat container
-  if (chatContainer.scrollTop < 20) {
+  if (chatContainer.scrollTop < 30) { // Slightly increased threshold for better detection
     console.log("Near top of chat, scrollTop:", chatContainer.scrollTop);
     const paginationState = chatPaginationState.get(userId);
     
-    // Debug pagination state
-    console.log("Pagination state:", paginationState);
-    
     // Only fetch if we have more pages and aren't already loading
     if (paginationState && paginationState.hasMore && !paginationState.isLoading) {
-      console.log("Loading older messages...");
-      await loadOlderMessages(userId, chatContainer);
+      // Call the throttled function instead of directly calling loadOlderMessages
+      throttledLoadOlderMessages(userId, chatContainer);
     }
   }
 }
 
-// Load older messages function
+// Create a throttled version of loadOlderMessages using window.throttle from utils.js
+const throttledLoadOlderMessages = window.throttle(function(userId, chatContainer) {
+  loadOlderMessages(userId, chatContainer);
+}, 1000); // Limit to one request per second
+
+// Update loadOlderMessages to provide better visual feedback
 async function loadOlderMessages(userId, chatContainer) {
   const paginationState = chatPaginationState.get(userId);
   if (!paginationState || paginationState.isLoading) return;
   
-  // Set loading state
+  // Set loading state immediately
   paginationState.isLoading = true;
   chatPaginationState.set(userId, paginationState);
   
   // Save current scroll height to maintain position
   const scrollHeight = chatContainer.scrollHeight;
   const scrollPosition = chatContainer.scrollTop;
-  console.log(`Before loading: scrollHeight=${scrollHeight}, scrollTop=${scrollPosition}`);
   
-  // Show loading indicator at the top
+  // Show loading indicator at the top immediately
   const loadingIndicator = chatContainer.querySelector('.loading-indicator');
   if (loadingIndicator) {
     loadingIndicator.style.display = 'block';
@@ -315,12 +320,14 @@ async function loadOlderMessages(userId, chatContainer) {
         return dateA - dateB;
       });
       
-      // Create a document fragment to reduce DOM operations
+      // Create a document fragment for better performance
       const fragment = document.createDocumentFragment();
       
       // Prep message elements
       for (const message of messages) {
         const messageElement = await createMessageElement(message, currentUserId);
+        // Add a class for new messages to highlight them
+        messageElement.classList.add('new-loaded-message');
         fragment.appendChild(messageElement);
       }
       
@@ -342,7 +349,6 @@ async function loadOlderMessages(userId, chatContainer) {
         console.log("Pagination info:", pagination);
         chatPaginationState.set(userId, {
           currentPage: pagination.currentPage,
-          // Make sure we correctly determine if there are more messages
           hasMore: pagination.hasMore || (pagination.currentPage < pagination.totalPages),
           isLoading: false,
           totalPages: pagination.totalPages
@@ -356,20 +362,41 @@ async function loadOlderMessages(userId, chatContainer) {
         chatPaginationState.set(userId, paginationState);
       }
       
-      // Important: Wait for DOM to update before adjusting scroll
-      setTimeout(() => {
+      // Use requestAnimationFrame for smoother scroll adjustment
+      requestAnimationFrame(() => {
         // Calculate scroll adjustment to maintain relative position
         const newScrollHeight = chatContainer.scrollHeight;
         const newScrollPosition = newScrollHeight - scrollHeight + scrollPosition;
         console.log(`After loading: new scrollHeight=${newScrollHeight}, setting scrollTop=${newScrollPosition}`);
         chatContainer.scrollTop = newScrollPosition;
-      }, 0);
+        
+        // Remove highlight class after animation completes
+        setTimeout(() => {
+          document.querySelectorAll('.new-loaded-message').forEach(el => {
+            el.classList.remove('new-loaded-message');
+          });
+        }, 2000);
+      });
+      
+      // Add "end of history" message if we're on the last page
+      if (!pagination.hasMore || pagination.currentPage === pagination.totalPages) {
+        const endOfHistoryMsg = document.createElement('div');
+        endOfHistoryMsg.className = 'info-message';
+        endOfHistoryMsg.textContent = 'Beginning of conversation';
+        chatContainer.insertBefore(endOfHistoryMsg, chatContainer.firstChild);
+      }
     } else {
       console.log("No more messages available");
       // No more messages
       paginationState.hasMore = false;
       paginationState.isLoading = false;
       chatPaginationState.set(userId, paginationState);
+      
+      // Show "no more messages" indicator
+      const noMoreMessages = document.createElement('div');
+      noMoreMessages.className = 'info-message';
+      noMoreMessages.textContent = 'Beginning of conversation';
+      chatContainer.insertBefore(noMoreMessages, chatContainer.firstChild);
     }
   } catch (error) {
     console.error('Error loading older messages:', error);
