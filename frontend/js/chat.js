@@ -138,7 +138,7 @@ function initChatPagination(userId) {
   });
 }
 
-// Modify openPrivateChat function to use debounced scroll handler
+// Modify openPrivateChat function to add a typing indicator element
 async function openPrivateChat(user) {
   // Hide current active chat if exists
   if (activeChatWindow) {
@@ -162,6 +162,14 @@ async function openPrivateChat(user) {
         <div class="loading-indicator" style="display: none;">
           <div class="loading-spinner"></div>
         </div>
+        <div class="typing-indicator" id="typing-indicator-${user.id}">
+          <span>${user.username} is typing</span>
+          <span class="dots">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </span>
+        </div>
       </div>
       <form class="private-chat-form">
         <input type="text" placeholder="Type your message" required>
@@ -173,11 +181,33 @@ async function openPrivateChat(user) {
     chatWindows.set(user.id, chatWindow);
     
     // Add form submit event listener
-    chatWindow.querySelector('form').addEventListener('submit', (e) => {
+    const form = chatWindow.querySelector('form');
+    const input = form.querySelector('input');
+    
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const input = e.target.querySelector('input');
       sendMessage(user.id, input.value);
       input.value = '';
+      // Send typing end event when message is sent
+      sendTypingEnd(user.id);
+    });
+    
+    // Add input events for typing indicators
+    let typingTimer;
+    input.addEventListener('input', () => {
+      if (!typingTimer) {
+        // Send typing start event
+        sendTypingStart(user.id);
+      }
+      
+      // Clear existing timer
+      clearTimeout(typingTimer);
+      
+      // Set a new timer to send typing end after 2 seconds of inactivity
+      typingTimer = setTimeout(() => {
+        sendTypingEnd(user.id);
+        typingTimer = null;
+      }, 2000);
     });
 
     // Initialize pagination state
@@ -212,12 +242,20 @@ async function loadInitialChatHistory(userId, chatContainer) {
     const { messages, pagination } = await fetchChatHistory(userId, 1);
     console.log("Initial chat history pagination:", pagination);
     
+    // Save typing indicator before clearing
+    const typingIndicator = chatContainer.querySelector('.typing-indicator');
+    
     // Clear chat container (except loading indicator)
     Array.from(chatContainer.children).forEach(child => {
-      if (!child.classList.contains('loading-indicator')) {
+      if (!child.classList.contains('loading-indicator') && !child.classList.contains('typing-indicator')) {
         child.remove();
       }
     });
+    
+    // Make sure typing indicator is still in the container
+    if (typingIndicator && !chatContainer.contains(typingIndicator)) {
+      chatContainer.appendChild(typingIndicator);
+    }
     
     // Update pagination state
     if (pagination) {
@@ -535,7 +573,7 @@ function initChatPanel() {
     
     chatPanel.innerHTML = `
       <div class="chat-side-panel-header">
-        <h3>Online Users</h3>
+        <h3 style="text-align: center;">Online Users</h3>
         <button class="chat-toggle-btn" id="chat-toggle-btn" title="Toggle chat panel">
           &times;
         </button>
@@ -608,12 +646,57 @@ function handleStatusUpdate(data) {
 
 // Show typing indicator
 function showTypingIndicator(senderId) {
-  console.log(`User ${senderId} is typing...`);
+  console.log('Showing typing indicator for user:', senderId);
+  const typingIndicator = document.getElementById(`typing-indicator-${senderId}`);
+  
+  if (typingIndicator) {
+    typingIndicator.style.display = 'block'; // Changed from 'inline-block' for better visibility
+    
+    // Make sure it's at the bottom of the chat
+    const chatContainer = typingIndicator.closest('.chat-messages');
+    if (chatContainer) {
+      // Move the indicator to the end of the chat messages
+      chatContainer.appendChild(typingIndicator);
+      // Scroll to show the typing indicator
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+  }
 }
 
 // Hide typing indicator
 function hideTypingIndicator(senderId) {
-  console.log(`User ${senderId} stopped typing.`);
+  // Find all chat windows that might show this user's typing indicator
+  const typingIndicator = document.getElementById(`typing-indicator-${senderId}`);
+  if (typingIndicator) {
+    typingIndicator.style.display = 'none';
+  }
+}
+
+// Add functions to send typing events
+async function sendTypingStart(receiverId) {
+  const senderId = await getCurrentUserId();
+  if (!senderId || !chatSocket || chatSocket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  chatSocket.send(JSON.stringify({
+    type: 'typing_start',
+    sender_id: senderId,
+    receiver_id: receiverId
+  }));
+}
+
+async function sendTypingEnd(receiverId) {
+  const senderId = await getCurrentUserId();
+  if (!senderId || !chatSocket || chatSocket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  chatSocket.send(JSON.stringify({
+    type: 'typing_end',
+    sender_id: senderId,
+    receiver_id: receiverId
+  }));
 }
 
 // Mark messages as read
