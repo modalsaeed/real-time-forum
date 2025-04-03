@@ -5,6 +5,7 @@ let activeChatWindow = null;
 let chatWindows = new Map(); // Store all chat windows
 let currentSortOrder = 'default'; // default, alpha-asc, alpha-desc
 let lastUserListJSON = ''; // Store the last user list received to prevent redundant updates
+let lastClickedUserId = null; // Track the last clicked user
 
 // Initialize the WebSocket connection
 async function initChatSocket() {
@@ -541,7 +542,8 @@ function requestUserList() {
   throttledRequestUserList();
 }
 
-// Update the updateUserList function to accept a force parameter
+// Update the updateUserList function to always sort alphabetically
+// and prioritize the last clicked user
 async function updateUserList(users, force = false) {
   // Convert the current users data to JSON for comparison
   const currentUsersJSON = JSON.stringify(users);
@@ -566,14 +568,16 @@ async function updateUserList(users, force = false) {
   // Filter out current user
   let otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
   
-  // Apply sorting based on currentSortOrder
-  console.log(`Applying sort order: ${currentSortOrder}`);
-  if (currentSortOrder === 'alpha-asc') {
-    console.log('Sorting usernames A-Z');
-    otherUsers.sort((a, b) => a.user.username.localeCompare(b.user.username));
-  } else if (currentSortOrder === 'alpha-desc') {
-    console.log('Sorting usernames Z-A');
-    otherUsers.sort((a, b) => b.user.username.localeCompare(a.user.username));
+  // First sort all users alphabetically
+  otherUsers.sort((a, b) => a.user.username.localeCompare(b.user.username));
+  
+  // Then if we have a last clicked user, move them to the top
+  if (lastClickedUserId) {
+    const clickedUserIndex = otherUsers.findIndex(u => parseInt(u.user.id) === parseInt(lastClickedUserId));
+    if (clickedUserIndex > -1) {
+      const clickedUser = otherUsers.splice(clickedUserIndex, 1)[0];
+      otherUsers.unshift(clickedUser); // Add to beginning of array
+    }
   }
   
   if (otherUsers.length === 0) {
@@ -595,7 +599,21 @@ async function updateUserList(users, force = false) {
       <span class="status-indicator"></span>
     `;
 
-    userElement.addEventListener('click', () => openPrivateChat(userData.user));
+    // Modify the click handler to update lastClickedUserId and refresh the list
+    userElement.addEventListener('click', () => {
+      lastClickedUserId = userData.user.id; // Set as last clicked
+      openPrivateChat(userData.user);
+      // Force refresh the user list to move this user to the top
+      if (lastUserListJSON) {
+        try {
+          const users = JSON.parse(lastUserListJSON);
+          updateUserList(users, true); // Force update
+        } catch (e) {
+          console.error('Error parsing cached user list');
+        }
+      }
+    });
+    
     userListContainer.appendChild(userElement);
   });
 }
@@ -622,72 +640,9 @@ function initChatPanel() {
   });
 }
 
-// Add a function to handle sort order changes
-function setSortOrder(order) {
-  console.log(`Setting sort order to: ${order}`);
-  currentSortOrder = order;
-  
-  // Update active button styles
-  document.querySelectorAll('.sort-btn').forEach(btn => {
-    btn.classList.remove('active');
-  });
-  
-  if (order === 'alpha-asc') {
-    const ascBtn = document.getElementById('sort-alpha-asc');
-    if (ascBtn) {
-      console.log('Setting alpha-asc button active');
-      ascBtn.classList.add('active');
-    }
-  } else if (order === 'alpha-desc') {
-    const descBtn = document.getElementById('sort-alpha-desc');
-    if (descBtn) {
-      console.log('Setting alpha-desc button active');
-      descBtn.classList.add('active');
-    }
-  }
-  
-  // Force refresh the user list with the new sort order
-  console.log('Requesting updated user list with new sort order');
-  if (lastUserListJSON) {
-    // If we have a cached list, reuse it to immediately apply sorting
-    try {
-      const users = JSON.parse(lastUserListJSON);
-      updateUserList(users, true); // true = force update regardless of cache
-    } catch (e) {
-      console.error('Error parsing cached user list, fetching new one');
-    }
-  }
-  requestUserList();
-}
-
-// Replace the event listeners at the bottom of the file with this version
+// Remove the setSortOrder function and event listeners since they're no longer needed
 document.addEventListener('DOMContentLoaded', function() {
   console.log('Chat.js DOM loaded - initializing chat panel');
-  
-  // Initialize event listeners for sort buttons - ONLY attach them once here
-  const sortAscBtn = document.getElementById('sort-alpha-asc');
-  const sortDescBtn = document.getElementById('sort-alpha-desc');
-  
-  // Clear any existing listeners using cloneNode (a reliable way to clear event listeners)
-  if (sortAscBtn) {
-    const newSortAscBtn = sortAscBtn.cloneNode(true);
-    sortAscBtn.parentNode.replaceChild(newSortAscBtn, sortAscBtn);
-    
-    newSortAscBtn.addEventListener('click', function() {
-      console.log('Sort A-Z clicked');
-      setSortOrder('alpha-asc');
-    });
-  }
-  
-  if (sortDescBtn) {
-    const newSortDescBtn = sortDescBtn.cloneNode(true);
-    sortDescBtn.parentNode.replaceChild(newSortDescBtn, sortDescBtn);
-    
-    newSortDescBtn.addEventListener('click', function() {
-      console.log('Sort Z-A clicked');
-      setSortOrder('alpha-desc');
-    });
-  }
   
   // Initialize chat panel once
   initChatPanel();
@@ -696,6 +651,7 @@ document.addEventListener('DOMContentLoaded', function() {
   document.addEventListener('user:login', function() {
     initChatPanel();
     initChatSocket();
+    lastClickedUserId = null; // Reset on login
   });
   
   document.addEventListener('user:logout', function() {
@@ -703,6 +659,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (chatSocket) {
       chatSocket.close();
     }
+    lastClickedUserId = null; // Reset on logout
   });
 });
 
@@ -714,6 +671,10 @@ function closePrivateChat(userId) {
     chatWindows.delete(userId);
     if (activeChatWindow === chatWindow) {
       activeChatWindow = null;
+    }
+    // Reset lastClickedUserId if this was the last clicked user
+    if (lastClickedUserId === userId) {
+      lastClickedUserId = null;
     }
   }
 }
