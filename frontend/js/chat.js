@@ -146,7 +146,9 @@ function initChatPagination(userId) {
   });
 }
 
-// Modify openPrivateChat function to add a typing indicator element
+// Modify openPrivateChat function to dispatch event when window is created
+
+// Modify openPrivateChat function
 async function openPrivateChat(user) {
   // Hide current active chat if exists
   if (activeChatWindow) {
@@ -154,8 +156,10 @@ async function openPrivateChat(user) {
   }
 
   let chatWindow = chatWindows.get(user.id);
+  let isNewWindow = false;
   
   if (!chatWindow) {
+    isNewWindow = true;
     chatWindow = document.createElement('div');
     chatWindow.className = `private-chat private-chat-${user.id}`;
     chatWindow.dataset.userId = user.id;
@@ -233,11 +237,36 @@ async function openPrivateChat(user) {
 
     // Load initial chat history
     await loadInitialChatHistory(user.id, chatMessages);
+    
+    // Dispatch event to notify other components (like emoji picker)
+    if (isNewWindow) {
+      document.dispatchEvent(new CustomEvent('chat-window-created', {
+        detail: { chatWindow, userId: user.id }
+      }));
+    }
   }
 
   // Show the selected chat window and set it as active
   chatWindow.style.display = 'block';
   activeChatWindow = chatWindow;
+  
+  // Mark messages as read when opening the chat
+  markMessagesAsRead(user.id);
+  
+  // Create notification
+  if (isNewWindow && user.unread_count > 0) {
+    // Only if we have window.addNotification from notifications.js
+    if (typeof window.addNotification === 'function') {
+      window.addNotification({
+        type: 'message',
+        content: {
+          sender: user.username,
+          preview: 'You have unread messages'
+        },
+        sourceId: user.id
+      });
+    }
+  }
 }
 
 // Load initial chat history
@@ -432,7 +461,6 @@ async function loadOlderMessages(userId, chatContainer) {
       if (!pagination.hasMore || pagination.currentPage === pagination.totalPages) {
         const endOfHistoryMsg = document.createElement('div');
         endOfHistoryMsg.className = 'info-message';
-        endOfHistoryMsg.textContent = 'Beginning of conversation';
         chatContainer.insertBefore(endOfHistoryMsg, chatContainer.firstChild);
       }
     } else {
@@ -466,7 +494,9 @@ async function loadOlderMessages(userId, chatContainer) {
   }
 }
 
-// Create message element
+// Update the createMessageElement function to include message status
+
+// In the createMessageElement function, add status indicators:
 async function createMessageElement(message, currentUserId) {
   const messageElement = document.createElement('div');
   // Make sure we're comparing the same data types (string vs number)
@@ -477,9 +507,19 @@ async function createMessageElement(message, currentUserId) {
   const timestamp = message.created_at || message.timestamp || new Date().toISOString();
   const formattedTime = new Date(timestamp).toLocaleTimeString();
   
+  // Add read status for outgoing messages
+  const statusIndicator = isMyMessage ? `
+    <span class="message-status ${message.is_read ? 'read' : 'sent'}">
+      ${message.is_read ? '✓✓' : '✓'}
+    </span>
+  ` : '';
+  
   messageElement.innerHTML = `
     <strong>${displayName}</strong>: ${message.content}
-    <span class="timestamp">${formattedTime}</span>
+    <div class="message-footer">
+      <span class="timestamp">${formattedTime}</span>
+      ${statusIndicator}
+    </div>
   `;
   
   return messageElement;
@@ -491,10 +531,40 @@ async function appendChatMessage(message, currentUserId, chatContainer) {
   chatContainer.appendChild(messageElement);
 }
 
-// Update displayChatMessage to use appendChatMessage
+// Update displayChatMessage to create notifications when a message is received
 async function displayChatMessage(data) {
   const currentUserId = await getCurrentUserId();
   
+  // Only proceed with notifications if the message is from someone else
+  if (data.sender_id !== currentUserId) {
+    // Find the correct chat window based on the sender's ID
+    const otherUserId = data.sender_id;
+    const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
+    
+    // Check if we should create a notification (window doesn't exist or is not active)
+    const needsNotification = !privateChatWindow || 
+                              privateChatWindow !== activeChatWindow ||
+                              document.visibilityState !== 'visible';
+                              
+    if (needsNotification) {
+      // Get the sender's username
+      const senderUsername = await getUsernameById(data.sender_id);
+      
+      // Create a notification
+      if (typeof window.addNotification === 'function') {
+        window.addNotification({
+          type: 'message',
+          content: {
+            sender: senderUsername,
+            preview: data.content.length > 30 ? data.content.substring(0, 30) + '...' : data.content
+          },
+          sourceId: data.sender_id
+        });
+      }
+    }
+  }
+  
+  // Continue with the original functionality
   // Find the correct chat window based on the other user's ID
   const otherUserId = data.sender_id === currentUserId ? data.receiver_id : data.sender_id;
   const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
@@ -679,12 +749,31 @@ function closePrivateChat(userId) {
   }
 }
 
-// Handle status updates
+// Update the handleStatusUpdate function to create notifications when a user comes online
 function handleStatusUpdate(data) {
   const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
   if (userElement) {
+    // Get the previous status
+    const previousStatus = userElement.classList.contains('online') ? 'online' : 'offline';
+    
+    // Update classes
     userElement.classList.remove('online', 'offline');
     userElement.classList.add(data.content);
+    
+    // Create notification only when a user comes online (not when they go offline)
+    if (data.content === 'online' && previousStatus === 'offline') {
+      const username = userElement.querySelector('.username').textContent;
+      if (typeof window.addNotification === 'function') {
+        window.addNotification({
+          type: 'status',
+          content: {
+            username: username,
+            status: 'online'
+          },
+          sourceId: data.sender_id
+        });
+      }
+    }
   }
 }
 
@@ -746,6 +835,37 @@ async function sendTypingEnd(receiverId) {
 // Mark messages as read
 function markMessagesAsRead(senderId) {
   console.log(`Messages from ${senderId} marked as read.`);
+  
+  // Find the chat window for this sender
+  const chatWindow = document.querySelector(`.private-chat-${senderId}`);
+  if (!chatWindow) return;
+  
+  // Update all messages from this sender to "read" status
+  const messages = chatWindow.querySelectorAll('.chat-message.other-message');
+  messages.forEach(message => {
+    const statusIndicator = message.querySelector('.message-status');
+    if (statusIndicator) {
+      statusIndicator.className = 'message-status read';
+      statusIndicator.innerHTML = '✓✓';
+    }
+  });
+  
+  // Update our internal state
+  let chatMessages = Array.from(chatWindow.querySelectorAll('.chat-message'));
+  chatMessages.forEach(message => {
+    // Find the corresponding message in our data model and update it
+    // This depends on how you're storing messages
+  });
+  
+  // Send read receipt to server via WebSocket
+  if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+    chatSocket.send(JSON.stringify({
+      type: 'messages_read',
+      sender_id: currentUserId,
+      receiver_id: senderId,
+      content: ''
+    }));
+  }
 }
 
 // Get current user ID

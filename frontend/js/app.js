@@ -17,6 +17,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 updateNavbar(true, user.username);
                 // Show chat side panel if user is authenticated
                 document.getElementById('chat-side-panel').classList.remove('hidden');
+                // Initialize notifications
+                if (typeof initNotifications === 'function') {
+                    initNotifications();
+                }
             } else {
                 updateNavbar(false);
             }

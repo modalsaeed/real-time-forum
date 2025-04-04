@@ -580,6 +580,7 @@ h2 {
   padding: 10px;
   border-top: 1px solid #ddd;
   flex-shrink: 0;
+  position: relative;
 }
 
 .private-chat:nth-of-type(2) {
@@ -1540,4 +1541,220 @@ h2 {
   30% {
     transform: translateY(-4px);
   }
+}
+
+/* Add these styles to the end of your styles.css */
+
+/* Notification System Styles */
+.notification-icon {
+  position: relative;
+  margin-right: 15px;
+  cursor: pointer;
+}
+
+.notification-icon .icon {
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  transition: transform 0.2s ease;
+}
+
+.notification-icon .icon:hover {
+  transform: scale(1.1);
+}
+
+.notification-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background-color: #e74c3c;
+  color: white;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.notification-dropdown {
+  position: absolute;
+  top: 100%;
+  right: -10px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  width: 300px;
+  z-index: 1001;
+  margin-top: 10px;
+  display: none;
+  overflow: hidden;
+}
+
+.notification-dropdown.active {
+  display: block;
+  animation: fadeInDown 0.3s ease;
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.notification-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 15px;
+  border-bottom: 1px solid #eee;
+  background-color: #f8f9fa;
+}
+
+.notification-header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #333;
+}
+
+.notification-header button {
+  background: none;
+  border: none;
+  color: #3498db;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.notification-header button:hover {
+  text-decoration: underline;
+}
+
+.notification-list {
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.notification-item {
+  padding: 12px 15px;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.notification-item:hover {
+  background-color: #f5f8fa;
+}
+
+.notification-item.unread {
+  background-color: #e3f2fd;
+}
+
+.notification-item.unread:hover {
+  background-color: #d0e8f7;
+}
+
+.notification-content {
+  font-size: 0.9rem;
+  color: #333;
+  margin-bottom: 5px;
+}
+
+.notification-content strong {
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.notification-time {
+  font-size: 0.75rem;
+  color: #7f8c8d;
+}
+
+.empty-notification {
+  padding: 20px 15px;
+  text-align: center;
+  color: #7f8c8d;
+  font-style: italic;
+}
+
+/* Add these styles for message status indicators */
+
+.message-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  color: #999;
+  margin-top: 4px;
+}
+
+.message-status {
+  margin-left: 5px;
+  display: inline-block;
+}
+
+.message-status.sent {
+  color: #bbb;
+}
+
+.message-status.read {
+  color: #3498db;
+}
+
+/* Update chat message styles */
+.chat-message .timestamp {
+  display: inline-block;
+  margin-top: 0;
+}
+
+/* Add these styles for the emoji picker */
+
+.emoji-button {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 5px 10px;
+  transition: transform 0.2s;
+}
+
+.emoji-button:hover {
+  transform: scale(1.1);
+}
+
+.emoji-picker {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  padding: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  width: 220px;
+  margin-bottom: 10px;
+  z-index: 1000;
+}
+
+.emoji {
+  font-size: 1.2rem;
+  padding: 5px;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.emoji:hover {
+  transform: scale(1.2);
+  background-color: #f0f0f0;
+  border-radius: 4px;
 }
