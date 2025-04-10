@@ -427,7 +427,7 @@ h2 {
 /* Updated user items with more padding */
 .user-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   padding: 16px 24px; /* Increased from 15px 20px */
   cursor: pointer;
   border-bottom: 1px solid #f0f0f0;
@@ -450,10 +450,15 @@ h2 {
   margin-right: 12px;
   border: 1px solid #eee;
   object-fit: cover;
+  margin-top: 2px;
 }
 
 .user-info {
   flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .username {
@@ -500,7 +505,7 @@ h2 {
 
 .user-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   padding: 10px;
   cursor: pointer;
   border-radius: 5px;
@@ -518,6 +523,7 @@ h2 {
   height: 40px;
   border-radius: 50%;
   margin-right: 10px;
+  margin-top: 2px;
 }
 
 .status-indicator {
@@ -1757,4 +1763,46 @@ h2 {
   transform: scale(1.2);
   background-color: #f0f0f0;
   border-radius: 4px;
+}
+
+/* Add this to your styles.css file */
+.last-message-preview {
+  display: block;
+  font-size: 0.8rem;
+  color: #777;
+  margin-top: 4px; /* Increased from 2px for better visibility */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.message-sender {
+  font-weight: 500;
+  color: #555;
+}
+
+/* Adjust the user-info to better accommodate the message preview */
+.user-info {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Update user-item to ensure enough height for the preview */
+.user-item {
+  min-height: 50px; /* Ensure enough space for username and preview */
+  padding: 10px 15px;
+}
+
+/* Update user-item to align items at flex-start instead of center */
+.user-item {
+  align-items: flex-start;
+}
+
+/* Adjust avatar to maintain alignment with username */
+.user-avatar {
+  margin-top: 2px;
 }

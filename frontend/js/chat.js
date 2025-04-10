@@ -535,6 +535,41 @@ async function appendChatMessage(message, currentUserId, chatContainer) {
 async function displayChatMessage(data) {
   const currentUserId = await getCurrentUserId();
   
+  // Update the user list if the message is new
+  if (lastUserListJSON) {
+    try {
+      const users = JSON.parse(lastUserListJSON);
+      // Find the relevant user and update their last message
+      for (const user of users) {
+        // For messages sent by current user, update the recipient's entry
+        // For messages received by current user, update the sender's entry
+        if ((parseInt(currentUserId) === parseInt(data.sender_id) && 
+             parseInt(user.user.id) === parseInt(data.receiver_id)) || 
+            (parseInt(currentUserId) === parseInt(data.receiver_id) && 
+             parseInt(user.user.id) === parseInt(data.sender_id))) {
+          
+          user.last_message = {
+            content: data.content,
+            sender_id: data.sender_id,
+            timestamp: new Date().toISOString()
+          };
+          
+          // When receiving a message from another user, update their status to online
+          // and move them to the top of the list
+          if (parseInt(currentUserId) === parseInt(data.receiver_id) && 
+              parseInt(user.user.id) === parseInt(data.sender_id)) {
+            user.status = 'online'; // Set status to online
+            lastClickedUserId = user.user.id; // Move to top of the list
+          }
+        }
+      }
+      // Force update the user list to show new message preview
+      updateUserList(users, true);
+    } catch (e) {
+      console.error('Error updating user last message:', e);
+    }
+  }
+  
   // Only proceed with notifications if the message is from someone else
   if (data.sender_id !== currentUserId) {
     // Find the correct chat window based on the sender's ID
@@ -612,8 +647,7 @@ function requestUserList() {
   throttledRequestUserList();
 }
 
-// Update the updateUserList function to always sort alphabetically
-// and prioritize the last clicked user
+// Update the updateUserList function to prioritize users with recent messages
 async function updateUserList(users, force = false) {
   // Convert the current users data to JSON for comparison
   const currentUsersJSON = JSON.stringify(users);
@@ -638,10 +672,17 @@ async function updateUserList(users, force = false) {
   // Filter out current user
   let otherUsers = users.filter(userData => parseInt(userData.user.id) !== parseInt(currentUserId));
   
-  // First sort all users alphabetically
-  otherUsers.sort((a, b) => a.user.username.localeCompare(b.user.username));
+  // First sort by online status (online users first)
+  otherUsers.sort((a, b) => {
+    // Online users always come first
+    if (a.status === 'online' && b.status !== 'online') return -1;
+    if (a.status !== 'online' && b.status === 'online') return 1;
+    
+    // Then sort alphabetically
+    return a.user.username.localeCompare(b.user.username);
+  });
   
-  // Then if we have a last clicked user, move them to the top
+  // Then if we have a last clicked user or a user with recent messages, move them to the top
   if (lastClickedUserId) {
     const clickedUserIndex = otherUsers.findIndex(u => parseInt(u.user.id) === parseInt(lastClickedUserId));
     if (clickedUserIndex > -1) {
@@ -660,11 +701,26 @@ async function updateUserList(users, force = false) {
     userElement.className = `user-item ${userData.status}`;
     userElement.dataset.userId = userData.user.id;
 
+    // Process last message to create preview if it exists
+    let lastMessagePreview = '';
+    if (userData.last_message) {
+      const isFromMe = parseInt(userData.last_message.sender_id) === parseInt(currentUserId);
+      const sender = isFromMe ? 'You' : userData.user.username;
+      const messageText = userData.last_message.content || '';
+      const truncatedMessage = messageText.length > 20 ? messageText.substring(0, 20) + '...' : messageText;
+      lastMessagePreview = `
+        <span class="last-message-preview">
+          ${isFromMe ? `<span class="message-sender">${sender}:</span> ` : ''}${truncatedMessage}
+        </span>
+      `;
+    }
+
     userElement.innerHTML = `
       <img src="${userData.user.image_path || 'assets/default-avatar.png'}" alt="${userData.user.username}" class="user-avatar">
       <div class="user-info">
         <span class="username">${userData.user.username}</span>
         ${userData.unread_count > 0 ? `<span class="unread-count">${userData.unread_count}</span>` : ''}
+        ${lastMessagePreview}
       </div>
       <span class="status-indicator"></span>
     `;
