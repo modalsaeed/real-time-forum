@@ -472,16 +472,20 @@ h2 {
   width: 10px;
   height: 10px;
   border-radius: 50%;
+  margin-left: auto;
   transition: background-color 0.3s ease;
+  background: #95a5a6; /* Default grey color */
 }
 
-.online .status-indicator {
-  background: #2ecc71;
+.status-indicator.has-unread {
+  background: #2ecc71; /* Green for unread messages */
   box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.2);
 }
 
+/* Remove the online/offline specific colors */
+.online .status-indicator,
 .offline .status-indicator {
-  background: #95a5a6;
+  background: #95a5a6; /* Default grey for both online and offline */
 }
 
 .unread-count {
@@ -524,22 +528,6 @@ h2 {
   border-radius: 50%;
   margin-right: 10px;
   margin-top: 2px;
-}
-
-.status-indicator {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-left: auto;
-  transition: background-color 0.3s ease;
-}
-
-.online .status-indicator {
-  background: #2ecc71;
-}
-
-.offline .status-indicator {
-  background: #95a5a6;
 }
 
 /* Make sure private chat remains properly positioned */

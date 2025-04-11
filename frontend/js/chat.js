@@ -554,17 +554,74 @@ async function displayChatMessage(data) {
             timestamp: new Date().toISOString()
           };
           
-          // When receiving a message from another user, update their status to online
-          // and move them to the top of the list
+          // When receiving a message, check if we should increment unread count
           if (parseInt(currentUserId) === parseInt(data.receiver_id) && 
               parseInt(user.user.id) === parseInt(data.sender_id)) {
+              
+            // CRITICAL FIX: First check if there's an active chat window with this user
+            const chatWindow = document.querySelector(`.private-chat-${data.sender_id}`);
+            
+            // More strict check for active chat window comparing integers, not strings
+            const isActiveChatWindow = chatWindow && 
+                                      getComputedStyle(chatWindow).display === 'block' && 
+                                      document.visibilityState === 'visible';
+            
+            if (!isActiveChatWindow) {
+              // Only increment unread count if chat isn't active/visible
+              user.unread_count = (user.unread_count || 0) + 1;
+            } else {
+              // If chat window is active, explicitly zero unread count
+              user.unread_count = 0;
+              
+              // Update the status indicator immediately to remove the "has-unread" class
+              const userElement = document.querySelector(`[data-user-id="${data.sender_id}"]`);
+              if (userElement) {
+                const statusIndicator = userElement.querySelector('.status-indicator');
+                if (statusIndicator) {
+                  statusIndicator.classList.remove('has-unread');
+                }
+                
+                // Remove any existing unread count badge
+                const unreadBadge = userElement.querySelector('.unread-count');
+                if (unreadBadge) {
+                  unreadBadge.remove();
+                }
+              }
+              
+              // Explicitly mark as read with a direct call
+              setTimeout(() => {
+                // Mark the messages as read in the UI
+                const messages = chatWindow.querySelectorAll('.chat-message.other-message');
+                messages.forEach(message => {
+                  const statusIndicator = message.querySelector('.message-status');
+                  if (statusIndicator) {
+                    statusIndicator.className = 'message-status read';
+                    statusIndicator.innerHTML = '✓✓';
+                  }
+                });
+                
+                // Send read receipt to server
+                if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                  chatSocket.send(JSON.stringify({
+                    type: 'messages_read',
+                    sender_id: currentUserId,
+                    receiver_id: data.sender_id,
+                    content: ''
+                  }));
+                }
+              }, 200);
+            }
+            
             user.status = 'online'; // Set status to online
             lastClickedUserId = user.user.id; // Move to top of the list
           }
         }
       }
-      // Force update the user list to show new message preview
-      updateUserList(users, true);
+      
+      // Force update the user list to show new message preview with IMMEDIATE effect
+      window.requestAnimationFrame(() => {
+        updateUserList(users, true);
+      });
     } catch (e) {
       console.error('Error updating user last message:', e);
     }
@@ -576,12 +633,13 @@ async function displayChatMessage(data) {
     const otherUserId = data.sender_id;
     const privateChatWindow = document.querySelector(`.private-chat-${otherUserId}`);
     
-    // Check if we should create a notification (window doesn't exist or is not active)
-    const needsNotification = !privateChatWindow || 
-                              privateChatWindow !== activeChatWindow ||
-                              document.visibilityState !== 'visible';
-                              
-    if (needsNotification) {
+    // Check if we should create a notification
+    const isActiveChatWindow = privateChatWindow && 
+                              privateChatWindow.style.display !== 'none' && 
+                              document.visibilityState === 'visible';
+    
+    // Only create notification if window isn't visible                  
+    if (!isActiveChatWindow) {
       // Get the sender's username
       const senderUsername = await getUsernameById(data.sender_id);
       
@@ -617,6 +675,14 @@ async function displayChatMessage(data) {
 
   await appendChatMessage(data, currentUserId, chatMessages);
   chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  // If this is an incoming message and the chat window is visible,
+  // mark the message as read immediately
+  if (data.sender_id !== currentUserId && 
+      privateChatWindow.style.display !== 'none' && 
+      document.visibilityState === 'visible') {
+    markMessagesAsRead(data.sender_id);
+  }
 }
 
 // Send a chat message
@@ -698,6 +764,8 @@ async function updateUserList(users, force = false) {
 
   otherUsers.forEach(userData => {
     const userElement = document.createElement('div');
+    // Still include the online/offline class for visual distinction in the list
+    // but don't use it for the status indicator color
     userElement.className = `user-item ${userData.status}`;
     userElement.dataset.userId = userData.user.id;
 
@@ -722,21 +790,26 @@ async function updateUserList(users, force = false) {
         ${userData.unread_count > 0 ? `<span class="unread-count">${userData.unread_count}</span>` : ''}
         ${lastMessagePreview}
       </div>
-      <span class="status-indicator"></span>
+      <span class="status-indicator ${userData.unread_count > 0 ? 'has-unread' : ''}"></span>
     `;
 
-    // Modify the click handler to update lastClickedUserId and refresh the list
+    // Modify the click handler to only allow chatting with online users
     userElement.addEventListener('click', () => {
-      lastClickedUserId = userData.user.id; // Set as last clicked
-      openPrivateChat(userData.user);
-      // Force refresh the user list to move this user to the top
-      if (lastUserListJSON) {
-        try {
-          const users = JSON.parse(lastUserListJSON);
-          updateUserList(users, true); // Force update
-        } catch (e) {
-          console.error('Error parsing cached user list');
+      if (userData.status === 'online') {
+        lastClickedUserId = userData.user.id; // Set as last clicked
+        openPrivateChat(userData.user);
+        // Force refresh the user list to move this user to the top
+        if (lastUserListJSON) {
+          try {
+            const users = JSON.parse(lastUserListJSON);
+            updateUserList(users, true); // Force update
+          } catch (e) {
+            console.error('Error parsing cached user list');
+          }
         }
+      } else {
+        // Show an alert or notification that user is offline
+        alert(`${userData.user.username} is currently offline. You can only chat with online users.`);
       }
     });
     
@@ -816,6 +889,8 @@ function handleStatusUpdate(data) {
     userElement.classList.remove('online', 'offline');
     userElement.classList.add(data.content);
     
+    // Keep the unread status indicator as-is, don't change it based on online status
+    
     // Create notification only when a user comes online (not when they go offline)
     if (data.content === 'online' && previousStatus === 'offline') {
       const username = userElement.querySelector('.username').textContent;
@@ -892,6 +967,31 @@ async function sendTypingEnd(receiverId) {
 function markMessagesAsRead(senderId) {
   console.log(`Messages from ${senderId} marked as read.`);
   
+  // Update the unread status in the user list
+  if (lastUserListJSON) {
+    try {
+      const users = JSON.parse(lastUserListJSON);
+      let updated = false;
+      
+      for (const user of users) {
+        if (parseInt(user.user.id) === parseInt(senderId)) {
+          if (user.unread_count > 0) {
+            user.unread_count = 0;
+            updated = true;
+          }
+          break;
+        }
+      }
+      
+      // Only force update if something changed
+      if (updated) {
+        updateUserList(users, true);
+      }
+    } catch (e) {
+      console.error('Error updating unread status:', e);
+    }
+  }
+  
   // Find the chat window for this sender
   const chatWindow = document.querySelector(`.private-chat-${senderId}`);
   if (!chatWindow) return;
@@ -906,21 +1006,18 @@ function markMessagesAsRead(senderId) {
     }
   });
   
-  // Update our internal state
-  let chatMessages = Array.from(chatWindow.querySelectorAll('.chat-message'));
-  chatMessages.forEach(message => {
-    // Find the corresponding message in our data model and update it
-    // This depends on how you're storing messages
-  });
-  
   // Send read receipt to server via WebSocket
   if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
-    chatSocket.send(JSON.stringify({
-      type: 'messages_read',
-      sender_id: currentUserId,
-      receiver_id: senderId,
-      content: ''
-    }));
+    getCurrentUserId().then(currentUserId => {
+      if (currentUserId) {
+        chatSocket.send(JSON.stringify({
+          type: 'messages_read',
+          sender_id: currentUserId,
+          receiver_id: senderId,
+          content: ''
+        }));
+      }
+    });
   }
 }
 
